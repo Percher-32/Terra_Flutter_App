@@ -1,6 +1,7 @@
 // import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/helpers/logger.dart';
@@ -144,82 +145,147 @@ class BusinessLocationPageWidget extends StatelessWidget {
 
     return CustomScrollView(
       slivers: [
-        SliverAppBar(
-          expandedHeight: 445,
-          pinned: true,
-          backgroundColor: AppColors.leveled,
-          elevation: 0,
-          scrolledUnderElevation: 0.0,
-          title: SubSubHeading(
-            businessLocation.name,
-          ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: AppColors.text), // Set your custom color here
-            onPressed: () => Navigator.maybePop(context),
-          ),
-          actions: [
-            unVerifiedBadge,
-            const SizedBox(width: 16),
-          ],
-
-          flexibleSpace: FlexibleSpaceBar(
-            background: Stack(
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: BaseImage(
-                    borderRadius: BorderRadius.circular(0),
-                    url: imageUrl,
-                    height: 400,
-                    width: MediaQuery.of(context).size.width,
-                  ),
-                ),
-                Positioned(
-                    top: 390,
-                    left: -10,
-                    child: Container(
-                        height: 50,
-                        width: MediaQuery.of(context).size.width + 20,
-                        decoration: BoxDecoration(
-                            color: AppColors.leveled,
-                            borderRadius: BorderRadius.circular(100)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            children: [
-                              MyText(
-                                businessTypeLookup[businessLocation.type]!,
-                                color: AppColors.text,
-                                size: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              const SizedBox(width: 2),
-                              Image.asset(iconPath, width: 25, height: 25),
-                              const SizedBox(width: 10),
-                              ratingWidget,
-                            ],
-                          ),
-                        ))),
-              ],
+        SliverToBoxAdapter(
+            child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: BaseImage(
+                borderRadius: BorderRadius.circular(0),
+                url: imageUrl,
+                height: 400,
+                width: MediaQuery.of(context).size.width,
+              ),
             ),
-          ),
+            Positioned(
+                top: 390,
+                left: -10,
+                child: Container(
+                    height: 50,
+                    width: MediaQuery.of(context).size.width + 20,
+                    decoration: BoxDecoration(
+                        color: AppColors.leveled,
+                        borderRadius: BorderRadius.circular(100)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          MyText(
+                            businessTypeLookup[businessLocation.type]!,
+                            color: AppColors.text,
+                            size: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          const SizedBox(width: 2),
+                          Image.asset(iconPath, width: 25, height: 25),
+                          const SizedBox(width: 10),
+                          ratingWidget,
+                        ],
+                      ),
+                    ))),
+          ],
+        )),
+        // SliverAppBar(
+        //   expandedHeight: 445,
+        //   pinned: true,
+        //   backgroundColor: AppColors.leveled,
+        //   elevation: 0,
+        //   scrolledUnderElevation: 0.0,
+        //   title: SubSubHeading(
+        //     businessLocation.name,
+        //   ),
+        //   leading: IconButton(
+        //     icon: const Icon(Icons.arrow_back,
+        //         color: AppColors.text), // Set your custom color here
+        //     onPressed: () => Navigator.maybePop(context),
+        //   ),
+        //   actions: [
+        //     unVerifiedBadge,
+        //     const SizedBox(width: 16),
+        //   ],
 
-          // 3. The OptionsNotch stays pinned right below the app bar title when scrolling
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(60.0),
-            child: const OptionsNotch(
-              options: [
-                "General",
-                "Photos",
-                "Reviews",
-                "Location",
+        //   flexibleSpace: FlexibleSpaceBar(
+        //     background: Stack(
+        //       children: [
+        //         Positioned(
+        //           top: 0,
+        //           left: 0,
+        //           right: 0,
+        //           child: BaseImage(
+        //             borderRadius: BorderRadius.circular(0),
+        //             url: imageUrl,
+        //             height: 400,
+        //             width: MediaQuery.of(context).size.width,
+        //           ),
+        //         ),
+        //         Positioned(
+        //             top: 390,
+        //             left: -10,
+        //             child: Container(
+        //                 height: 50,
+        //                 width: MediaQuery.of(context).size.width + 20,
+        //                 decoration: BoxDecoration(
+        //                     color: AppColors.leveled,
+        //                     borderRadius: BorderRadius.circular(100)),
+        //                 child: Padding(
+        //                   padding: const EdgeInsets.symmetric(horizontal: 20),
+        //                   child: Row(
+        //                     children: [
+        //                       MyText(
+        //                         businessTypeLookup[businessLocation.type]!,
+        //                         color: AppColors.text,
+        //                         size: 17,
+        //                         fontWeight: FontWeight.w700,
+        //                       ),
+        //                       const SizedBox(width: 2),
+        //                       Image.asset(iconPath, width: 25, height: 25),
+        //                       const SizedBox(width: 10),
+        //                       ratingWidget,
+        //                     ],
+        //                   ),
+        //                 ))),
+        //       ],
+        //     ),
+        //   ),
+
+        // 3. The OptionsNotch stays pinned right below the app bar title when scrolling
+        // bottom: PreferredSize(
+        // preferredSize: const Size.fromHeight(60.0),
+        // child:
+        AdaptiveHeightSliverPersistentHeader(
+          pinned: true,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            color: Colors.blue,
+            child: const Column(
+              mainAxisSize:
+                  MainAxisSize.min, // Fits whatever content you put here!
+              children: [
+                Text('Auto-sizing Header',
+                    style: TextStyle(color: Colors.white, fontSize: 20)),
+                SizedBox(height: 20),
+                TextField(decoration: InputDecoration(hintText: 'Search...')),
               ],
             ),
           ),
         ),
+        // SliverPersistentHeader(
+        //   pinned: true,
+        //   delegate: CustomHeaderDelegate(
+        //       businessLocation: businessLocation, imageUrl: imageUrl),
+        // ),
+        // const OptionsNotch(
+        //   options: [
+        //     "General",
+        //     "Photos",
+        //     "Reviews",
+        //     "Location",
+        //   ],
+        // ),
+        // ),
+        // ),
 
         // 4. Your Tab Content below
         SliverToBoxAdapter(
@@ -236,6 +302,159 @@ class BusinessLocationPageWidget extends StatelessWidget {
       ],
     );
   }
+}
+
+class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
+  CustomHeaderDelegate(
+      {required this.businessLocation, required this.imageUrl});
+  final BusinessLocation businessLocation;
+  final String imageUrl;
+
+  @override
+  double get maxExtent => 1000.0; // Height when fully expanded
+
+  @override
+  double get minExtent => 80.0; // Height of the pinned notch/toolbar
+
+  @override
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    // shrinkOffset goes from 0.0 to (maxExtent - minExtent)
+    // You can use this to calculate custom animations, opacity, or widget swaps!
+    final progress = shrinkOffset / (maxExtent - minExtent);
+    String ratingsText = "No Ratings";
+    if (businessLocation.numRatings != null) {
+      ratingsText =
+          "${businessLocation.averageRating!.toStringAsFixed(2)}/10 (${businessLocation.numRatings!})";
+    }
+
+    String iconPath = businessIconLookupAlt[businessLocation.type]!;
+
+    final Widget ratingWidget = businessLocation.numRatings != null
+        ? Row(children: [
+            MyText(
+              (businessLocation.averageRating! / 2).toStringAsFixed(2),
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+              size: 17,
+            ),
+            const SizedBox(
+              width: 5,
+            ),
+            Row(
+              children: [
+                ...List.generate(5, (starIndex) {
+                  final scaledStarIndex = ((starIndex + 1) * 2).toDouble();
+
+                  if (scaledStarIndex <=
+                      businessLocation.averageRating! + 0.00001) {
+                    return const Icon(
+                      Icons.star_rounded,
+                      color: AppColors.highlightText,
+                      size: 30,
+                    );
+                  } else if (scaledStarIndex - businessLocation.averageRating! <
+                      0.5) {
+                    return const Icon(
+                      Icons.star_half_rounded,
+                      color: AppColors.highlightText,
+                      size: 30,
+                    );
+                  } else {
+                    return const Icon(
+                      Icons.star_border_rounded,
+                      color: AppColors.highlightText,
+                      size: 30,
+                    );
+                  }
+                })
+              ],
+            ),
+            const SizedBox(
+              width: 5,
+            ),
+            MyText(
+              "(${businessLocation.numRatings!})",
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+              size: 17,
+            ),
+          ])
+        : MyText(
+            ratingsText,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+            size: 17,
+          );
+
+    Widget unVerifiedBadge = const SizedBox();
+
+    if (!businessLocation.verified) {
+      unVerifiedBadge = Image.asset(
+          "assets/icons/business_icons/unverified_badge.png",
+          scale: 2.5);
+    }
+
+    return Container(
+      color: AppColors.background,
+      child: Center(
+        child: progress < 0.5
+            ? Stack(
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: BaseImage(
+                      borderRadius: BorderRadius.circular(0),
+                      url: imageUrl,
+                      height: 400,
+                      width: MediaQuery.of(context).size.width,
+                    ),
+                  ),
+                  Positioned(
+                      top: 390,
+                      left: -10,
+                      child: Container(
+                          height: 50,
+                          width: MediaQuery.of(context).size.width + 20,
+                          decoration: BoxDecoration(
+                              color: AppColors.leveled,
+                              borderRadius: BorderRadius.circular(100)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Row(
+                              children: [
+                                MyText(
+                                  businessTypeLookup[businessLocation.type]!,
+                                  color: AppColors.text,
+                                  size: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                const SizedBox(width: 2),
+                                Image.asset(iconPath, width: 25, height: 25),
+                                const SizedBox(width: 10),
+                                ratingWidget,
+                              ],
+                            ),
+                          ))),
+                ],
+              )
+            : OptionsNotch(
+                options: [
+                  "General",
+                  "Photos",
+                  "Reviews",
+                  "Location",
+                ],
+              ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
+      true;
 }
 
 class OptionsNotch extends StatefulWidget {
