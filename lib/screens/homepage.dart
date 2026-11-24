@@ -66,6 +66,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: const PreferredSize(
+          
             preferredSize: Size.fromHeight(80),
             child: Column(children: [
               SizedBox(height: 50),

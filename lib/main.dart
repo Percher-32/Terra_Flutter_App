@@ -13,9 +13,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nextfind/page_moves.dart';
 
 import 'dart:io';
+import 'package:flutter/services.dart';
 
 void main() {
   HttpOverrides.global = MyHttpOverrides();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor:
+        Colors.transparent, // Makes status bar background transparent
+    statusBarIconBrightness: Brightness.light, // White icons for Android
+    statusBarBrightness: Brightness.dark, // White text/icons for iOS
+  ));
+
   runApp(
     const ProviderScope(
       child: MyApp(),
@@ -37,6 +45,9 @@ class MyApp extends StatelessWidget {
         fontFamily: 'Montserrat',
         iconTheme: const IconThemeData(
           color: AppColors.text, // Changes back arrow color globally
+        ),
+        appBarTheme: const AppBarTheme(
+          systemOverlayStyle: SystemUiOverlayStyle.light,
         ),
         tooltipTheme: TooltipThemeData(
           showDuration: const Duration(seconds: 3),

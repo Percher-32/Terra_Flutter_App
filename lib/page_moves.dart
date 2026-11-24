@@ -7,6 +7,9 @@ import 'package:nextfind/screens/map_view_widget.dart';
 import 'package:nextfind/screens/userpage.dart';
 import 'package:nextfind/screens/businesspage.dart';
 import 'package:nextfind/screens/favorite_locations_page.dart';
+import 'package:flutter/services.dart';
+
+
 import 'package:go_router/go_router.dart';
 
 void showErrorMessage(BuildContext context, dynamic message) {
@@ -40,7 +43,7 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
   StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         // return ScaffoldWithNavBar(navigationShell: navigationShell);
-        return Scaffold(
+         return AnnotatedRegion<SystemUiOverlayStyle>( value: const SystemUiOverlayStyle( statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark, ), child:  Scaffold(
             body: navigationShell,
             bottomNavigationBar: NavigationBar(
                 indicatorShape: RoundedRectangleBorder(
@@ -120,7 +123,7 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
                     label: 'Profile',
                     tooltip: "view Profile and Settings",
                   ),
-                ]));
+                ])));
       },
       branches: [
         StatefulShellBranch(routes: [
