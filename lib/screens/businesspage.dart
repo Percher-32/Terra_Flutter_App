@@ -43,29 +43,84 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
   @override
   Widget build(BuildContext context) {
     // super.build(context);
-    return Scaffold(
-        body: FutureBuilder(
-            future: _future,
-            builder: (BuildContext context, AsyncSnapshot snapshot) {
-              if (snapshot.hasData) {
-                BusinessLocation businessLocation = snapshot.data!;
+    return FutureBuilder(
+        future: _future,
+        builder: (BuildContext context, AsyncSnapshot snapshot) {
+          if (snapshot.hasData) {
+            BusinessLocation businessLocation = snapshot.data!;
 
-                String imageUrl = "No Url";
+            String imageUrl = "No Url";
 
-                if (businessLocation.imagePaths.isNotEmpty) {
-                  imageUrl = businessLocation.imagePaths[0];
-                }
-
-                return BusinessLocationPageWidget(
-                    businessLocation: businessLocation, imageUrl: imageUrl);
-              } else if (snapshot.hasError) {
-                log.e(
-                    "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
-                return ErrorWidget(snapshot.error!);
-              } else {
-                return const CircularProgressIndicator();
-              }
-            }));
+            if (businessLocation.imagePaths.isNotEmpty) {
+              imageUrl = businessLocation.imagePaths[0];
+            }
+            return Scaffold(
+                appBar: PreferredSize(
+                  preferredSize: Size.fromHeight(60),
+                  child: Container(
+                      color: AppColors.barelyLeveled,
+                      child: SafeArea(
+                          child: ValueListenableBuilder(
+                              valueListenable:
+                                  BusinessLocationFullPageState.scrollOffset,
+                              builder: (_, __, ___) {
+                                final double rawProgress =
+                                    (BusinessLocationFullPageState
+                                                .scrollOffset.value /
+                                            (390 + 50))
+                                        .clamp(0, 1);
+                                double scrollClamped =
+                                    Curves.easeInExpo.transform(rawProgress);
+                                // scrollClamped = 1;
+                                return Row(
+                                    mainAxisAlignment: MainAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      IconButton(
+                                          onPressed: () {
+                                            Navigator.pop(context);
+                                          },
+                                          icon: Icon(
+                                            Icons.arrow_back,
+                                            size: 25,
+                                          )),
+                                      Opacity(
+                                        opacity: scrollClamped,
+                                        child: SizedBox(
+                                            width: 200,
+                                            child: MyText(
+                                              size: 16,
+                                              fontWeight: FontWeight.w600,
+                                              businessLocation.name,
+                                              maxlines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.left,
+                                            )),
+                                      ),
+                                      Expanded(child: SizedBox()),
+                                      IconButton(
+                                          onPressed: () {},
+                                          icon: Icon(
+                                            Icons.favorite_border_rounded,
+                                            size: 25,
+                                          )),
+                                      SizedBox(
+                                        width: 10,
+                                      )
+                                    ]);
+                              }))),
+                ),
+                body: BusinessLocationPageWidget(
+                    businessLocation: businessLocation, imageUrl: imageUrl));
+          } else if (snapshot.hasError) {
+            log.e(
+                "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
+            return ErrorWidget(snapshot.error!);
+          } else {
+            return const CircularProgressIndicator();
+          }
+        });
   }
 }
 
@@ -151,64 +206,10 @@ class BusinessLocationPageWidget extends StatelessWidget {
           scale: 2.5);
     }
 
-    return CustomScrollView(
+    return Scaffold(
+        body: CustomScrollView(
       controller: BusinessLocationFullPageState.scrollController,
       slivers: [
-        SliverPersistentHeader(
-            pinned: true,
-            // floating: true,
-            delegate: _NotchDelegate(
-                height: MediaQuery.paddingOf(context).top + 60,
-                child: ValueListenableBuilder(
-                    valueListenable: BusinessLocationFullPageState.scrollOffset,
-                    builder: (_, __, ___) {
-                      final double rawProgress =
-                          (BusinessLocationFullPageState.scrollOffset.value /
-                                  (390 + 50))
-                              .clamp(0, 1);
-
-                      double scrollClamped =
-                          Curves.easeInExpo.transform(rawProgress);
-
-                      return Container(
-                        // height: 200,
-                        padding: EdgeInsets.only(
-                            top: MediaQuery.paddingOf(context).top,
-                            left: 5,
-                            right: 5),
-                        color: Color.lerp(
-                          AppColors.background,
-                          AppColors.leveled,
-                          scrollClamped,
-                        ),
-                        child: Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  icon: Icon(
-                                    Icons.arrow_back,
-                                    size: 25,
-                                  )),
-                              Opacity(
-                                opacity: scrollClamped,
-                                child: SizedBox(
-                                    width: 200,
-                                    child: MyText(
-                                      size: 16,
-                                      fontWeight: FontWeight.w600,
-                                      businessLocation.name,
-                                      maxlines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                    )),
-                              )
-                            ]),
-                      );
-                    }))),
         SliverToBoxAdapter(
             child: SizedBox(
                 height: 390 + 50,
@@ -231,8 +232,8 @@ class BusinessLocationPageWidget extends StatelessWidget {
                         right: 0,
                         child: Container(
                             height: 50,
-                            decoration: BoxDecoration(
-                                color: AppColors.leveled,
+                            decoration: const BoxDecoration(
+                                color: AppColors.barelyLeveled,
                                 borderRadius: BorderRadius.only(
                                     topLeft: Radius.circular(10),
                                     topRight: Radius.circular(10))),
@@ -262,13 +263,13 @@ class BusinessLocationPageWidget extends StatelessWidget {
                 height: 45,
                 child: OptionsNotch(
                     options: ["General", "Location", "Reviews", "Menu"]))),
-        SliverToBoxAdapter(
+        const SliverToBoxAdapter(
           child: SizedBox(
             height: 1000,
           ),
         )
       ],
-    );
+    ));
   }
 }
 
@@ -316,7 +317,7 @@ class OptionsNotchState extends State<OptionsNotch> {
       // padding: const EdgeInsets.only(left: 10),
       height: 50,
       decoration: BoxDecoration(
-        color: AppColors.leveled,
+        color: AppColors.barelyLeveled,
         borderRadius: const BorderRadius.only(
             bottomLeft: Radius.circular(0), bottomRight: Radius.circular(0)),
         boxShadow: [
@@ -341,39 +342,48 @@ class OptionsNotchState extends State<OptionsNotch> {
                     builder: (_, __, ___) {
                       final bool isSelected =
                           BusinessPageGlobals.currentIndex.value == index;
-
-                      return Material(
-                        color: isSelected
-                            ? AppColors.secondaryLeveled
-                            : AppColors.leveled,
-                        borderRadius: const BorderRadius.only(
-                            bottomLeft: Radius.circular(00),
-                            bottomRight: Radius.circular(00)),
-                        child: InkWell(
-                          borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(00),
-                              bottomRight: Radius.circular(00)),
-                          onTap: () {
-                            BusinessPageGlobals.currentIndex.value = index;
-                          },
-                          splashColor: const Color.fromARGB(67, 93, 115, 63),
-                          child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 10),
-                              child: MyText(
-                                widget.options[index],
-                                color: isSelected
-                                    ? AppColors.text
-                                    : AppColors.deselected,
-                                size: 17,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                              )),
-                        ),
-                      );
+                      return AnimatedContainer(
+                          duration: const Duration(
+                              milliseconds: 2500), // <-- Animation speed
+                          curve: Curves.easeInOut,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.leveled
+                                : AppColors.barelyLeveled,
+                            borderRadius: const BorderRadius.only(
+                                bottomLeft: Radius.circular(0),
+                                bottomRight: Radius.circular(0)),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: const BorderRadius.only(
+                                bottomLeft: Radius.circular(00),
+                                bottomRight: Radius.circular(00)),
+                            child: InkWell(
+                              borderRadius: const BorderRadius.only(
+                                  bottomLeft: Radius.circular(00),
+                                  bottomRight: Radius.circular(00)),
+                              onTap: () {
+                                BusinessPageGlobals.currentIndex.value = index;
+                              },
+                              splashColor:
+                                  const Color.fromARGB(67, 93, 115, 63),
+                              child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 10),
+                                  child: MyText(
+                                    widget.options[index],
+                                    color: isSelected
+                                        ? AppColors.text
+                                        : AppColors.deselected,
+                                    size: 17,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                  )),
+                            ),
+                          ));
                     });
-
                 //
               })
             ],

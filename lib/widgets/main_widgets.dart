@@ -11,6 +11,8 @@ export 'package:nextfind/widgets/text_widgets.dart';
 class AppColors {
   static const background = Color.fromARGB(255, 0, 15, 4);
   static const leveled = Color.fromARGB(255, 25, 44, 0);
+  static const barelyLeveled = Color.fromARGB(255, 0, 41 - 20, 11 - 5);
+
   static const secondaryLeveled = Color.fromARGB(255, 37, 65, 0);
   // fromARGB(255, 255, 255, 255);
 
