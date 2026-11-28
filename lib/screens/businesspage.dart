@@ -1,8 +1,11 @@
 // import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 import 'package:nextfind/services/business_services.dart';
+import 'package:nextfind/services/search_services.dart';
+import 'package:nextfind/services/tag_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/helpers/logger.dart';
 import 'dart:math';
@@ -56,7 +59,7 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
             }
             return Scaffold(
                 appBar: PreferredSize(
-                  preferredSize: Size.fromHeight(60),
+                  preferredSize: const Size.fromHeight(60),
                   child: Container(
                       color: AppColors.barelyLeveled,
                       child: SafeArea(
@@ -124,7 +127,7 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
   }
 }
 
-class BusinessLocationPageWidget extends StatelessWidget {
+class BusinessLocationPageWidget extends StatefulWidget {
   const BusinessLocationPageWidget(
       {super.key, required this.businessLocation, required this.imageUrl});
 
@@ -132,75 +135,103 @@ class BusinessLocationPageWidget extends StatelessWidget {
   final String imageUrl;
 
   @override
+  State<BusinessLocationPageWidget> createState() =>
+      _BusinessLocationPageWidgetState();
+}
+
+class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
+    with SingleTickerProviderStateMixin {
+  late TabController tabController;
+  late List options;
+  late List<GlobalKey> sectionKeys;
+  static bool isManualScrolling = false;
+  @override
+  void initState() {
+    super.initState();
+    options = ["General", "Location", "Reviews", "Menu"];
+    sectionKeys = List.generate(options.length, (_) => GlobalKey());
+    tabController =
+        TabController(length: options.length, initialIndex: 0, vsync: this);
+
+    BusinessLocationFullPageState.scrollController.addListener(onScroll);
+
+    // tabController.addListener(() {
+    //   if (mounted) setState(() {});
+    // });
+  }
+
+  void onScroll() {
+    if (isManualScrolling) return;
+
+    for (int i = 0; i < sectionKeys.length; i++) {
+      final context = sectionKeys[i].currentContext;
+      if (context != null) {
+        final renderBox = context.findRenderObject() as RenderBox?;
+        if (renderBox != null && renderBox.hasSize) {
+          final position = renderBox.localToGlobal(Offset.zero);
+          // If the section top is near the pinned header area
+          if (position.dy >= 0 && position.dy < 250) {
+            if (tabController.index != i) {
+              tabController.animateTo(i);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     String ratingsText = "No Ratings";
-    if (businessLocation.numRatings != null) {
+    if (widget.businessLocation.numRatings != null) {
       ratingsText =
-          "${businessLocation.averageRating!.toStringAsFixed(2)}/10 (${businessLocation.numRatings!})";
+          "${widget.businessLocation.averageRating!.toStringAsFixed(2)}/10 (${widget.businessLocation.numRatings!})";
     }
 
-    String iconPath = businessIconLookupAlt[businessLocation.type]!;
+    String iconPath = businessIconLookupAlt[widget.businessLocation.type]!;
 
-    final Widget ratingWidget = businessLocation.numRatings != null
-        ? Row(children: [
-            MyText(
-              (businessLocation.averageRating! / 2).toStringAsFixed(2),
-              fontWeight: FontWeight.w600,
+    final Widget ratingWidget = Row(children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        decoration: BoxDecoration(
+            color: AppColors.primary, borderRadius: BorderRadius.circular(5)),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.star_rounded,
               color: AppColors.text,
-              size: 17,
             ),
             const SizedBox(
               width: 5,
             ),
-            Row(
-              children: [
-                ...List.generate(5, (starIndex) {
-                  final scaledStarIndex = ((starIndex + 1) * 2).toDouble();
-
-                  if (scaledStarIndex <=
-                      businessLocation.averageRating! + 0.00001) {
-                    return const Icon(
-                      Icons.star_rounded,
-                      color: AppColors.highlightText,
-                      size: 30,
-                    );
-                  } else if (scaledStarIndex - businessLocation.averageRating! <
-                      0.5) {
-                    return const Icon(
-                      Icons.star_half_rounded,
-                      color: AppColors.highlightText,
-                      size: 30,
-                    );
-                  } else {
-                    return const Icon(
-                      Icons.star_border_rounded,
-                      color: AppColors.highlightText,
-                      size: 30,
-                    );
-                  }
-                })
-              ],
-            ),
-            const SizedBox(
-              width: 5,
-            ),
-            MyText(
-              "(${businessLocation.numRatings!})",
-              fontWeight: FontWeight.w600,
+            LabelText(
+              "${widget.businessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
               color: AppColors.text,
-              size: 17,
             ),
-          ])
-        : MyText(
-            ratingsText,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
-            size: 17,
-          );
+          ],
+        ),
+      ),
+      SizedBox(width: 5),
+      widget.businessLocation.averageRating == null
+          ? SizedBox()
+          : MyText(
+              size: 17,
+              fontWeight: FontWeight.w600,
+              "(${widget.businessLocation.numRatings ?? "-"})",
+              color: AppColors.paleText,
+            )
+    ]);
 
     Widget unVerifiedBadge = const SizedBox();
 
-    if (!businessLocation.verified) {
+    if (!widget.businessLocation.verified) {
       unVerifiedBadge = Image.asset(
           "assets/icons/business_icons/unverified_badge.png",
           scale: 2.5);
@@ -221,7 +252,7 @@ class BusinessLocationPageWidget extends StatelessWidget {
                       right: 0,
                       child: BaseImage(
                         borderRadius: BorderRadius.circular(0),
-                        url: imageUrl,
+                        url: widget.imageUrl,
                         height: 400,
                         width: MediaQuery.of(context).size.width,
                       ),
@@ -243,14 +274,15 @@ class BusinessLocationPageWidget extends StatelessWidget {
                               child: Row(
                                 children: [
                                   MyText(
-                                    businessTypeLookup[businessLocation.type]!,
+                                    businessTypeLookup[
+                                        widget.businessLocation.type]!,
                                     color: AppColors.text,
                                     size: 17,
                                     fontWeight: FontWeight.w700,
                                   ),
                                   const SizedBox(width: 2),
                                   Image.asset(iconPath, width: 25, height: 25),
-                                  const SizedBox(width: 10),
+                                  const Expanded(child: SizedBox()),
                                   ratingWidget,
                                 ],
                               ),
@@ -262,12 +294,39 @@ class BusinessLocationPageWidget extends StatelessWidget {
             delegate: _NotchDelegate(
                 height: 45,
                 child: OptionsNotch(
-                    options: ["General", "Location", "Reviews", "Menu"]))),
-        const SliverToBoxAdapter(
-          child: SizedBox(
-            height: 1000,
+                  keys: sectionKeys,
+                  options: options,
+                  tabController: tabController,
+                ))),
+        SliverToBoxAdapter(
+          child: Container(
+            key: sectionKeys[
+                0], // <-- FIXED: Attached to a normal Container (RenderBox)
+            child: GeneralPageWidget(businessLocation: widget.businessLocation),
           ),
-        )
+        ),
+        SliverToBoxAdapter(
+          child: Container(
+            key: sectionKeys[
+                1], // <-- FIXED: Attached to a normal Container (RenderBox)
+            child:
+                LocationPageWidget(businessLocation: widget.businessLocation),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Container(
+            key: sectionKeys[
+                2], // <-- FIXED: Attached to a normal Container (RenderBox)
+            child: ReviewsPageWidget(businessLocation: widget.businessLocation),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Container(
+            key: sectionKeys[
+                3], // <-- FIXED: Attached to a normal Container (RenderBox)
+            child: ExtraPageWidget(businessLocation: widget.businessLocation),
+          ),
+        ),
       ],
     ));
   }
@@ -294,10 +353,15 @@ class _NotchDelegate extends SliverPersistentHeaderDelegate {
 }
 
 class OptionsNotch extends StatefulWidget {
-  const OptionsNotch({super.key, required this.options, this.startIndex = 0});
+  const OptionsNotch(
+      {super.key,
+      required this.tabController,
+      required this.options,
+      required this.keys});
 
-  final List<String> options;
-  final int startIndex;
+  final TabController tabController;
+  final List<GlobalKey> keys;
+  final List options;
 
   @override
   State<StatefulWidget> createState() => OptionsNotchState();
@@ -307,88 +371,51 @@ class OptionsNotchState extends State<OptionsNotch> {
   @override
   void initState() {
     super.initState();
-    BusinessPageGlobals.currentIndex.value = widget.startIndex;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width + 10,
-      // padding: const EdgeInsets.only(left: 10),
-      height: 50,
-      decoration: BoxDecoration(
+    return Material(
         color: AppColors.barelyLeveled,
-        borderRadius: const BorderRadius.only(
-            bottomLeft: Radius.circular(0), bottomRight: Radius.circular(0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black
-                .withValues(alpha: 0.15), // Shadow color and opacity
-            spreadRadius: 4, // How much the shadow spreads
-            blurRadius: 8, // Softness of the shadow
-            offset: Offset(0, 10), // Changes position of shadow (x, y)
+        child: TabBar(
+          controller: widget.tabController,
+          isScrollable: true,
+          onTap: (index) {
+            _BusinessLocationPageWidgetState.isManualScrolling = true;
+            widget.tabController.animateTo(index);
+
+            final context = widget.keys[index].currentContext;
+            if (context != null) {
+              Scrollable.ensureVisible(
+                context,
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeInOut,
+              ).then((_) {
+                _BusinessLocationPageWidgetState.isManualScrolling = false;
+              });
+            } else {
+              _BusinessLocationPageWidgetState.isManualScrolling = false;
+            }
+          },
+          indicator: const BoxDecoration(
+            color: AppColors.leveled,
+            borderRadius: BorderRadius.zero,
           ),
-        ],
-      ),
-      child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 20,
-            children: [
-              // SizedBox(width: 5),
-              ...List.generate(widget.options.length, (index) {
-                return ValueListenableBuilder(
-                    valueListenable: BusinessPageGlobals.currentIndex,
-                    builder: (_, __, ___) {
-                      final bool isSelected =
-                          BusinessPageGlobals.currentIndex.value == index;
-                      return AnimatedContainer(
-                          duration: const Duration(
-                              milliseconds: 2500), // <-- Animation speed
-                          curve: Curves.easeInOut,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.leveled
-                                : AppColors.barelyLeveled,
-                            borderRadius: const BorderRadius.only(
-                                bottomLeft: Radius.circular(0),
-                                bottomRight: Radius.circular(0)),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: const BorderRadius.only(
-                                bottomLeft: Radius.circular(00),
-                                bottomRight: Radius.circular(00)),
-                            child: InkWell(
-                              borderRadius: const BorderRadius.only(
-                                  bottomLeft: Radius.circular(00),
-                                  bottomRight: Radius.circular(00)),
-                              onTap: () {
-                                BusinessPageGlobals.currentIndex.value = index;
-                              },
-                              splashColor:
-                                  const Color.fromARGB(67, 93, 115, 63),
-                              child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20, vertical: 10),
-                                  child: MyText(
-                                    widget.options[index],
-                                    color: isSelected
-                                        ? AppColors.text
-                                        : AppColors.deselected,
-                                    size: 17,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                  )),
-                            ),
-                          ));
-                    });
-                //
-              })
-            ],
-          )),
-    );
+          indicatorWeight: 0.0,
+          tabAlignment: TabAlignment.start,
+          dividerColor: Colors.transparent,
+          dividerHeight: 1,
+          padding: EdgeInsets.zero,
+          labelColor: AppColors.text,
+          unselectedLabelColor: AppColors.deselected,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 20.0),
+          indicatorPadding: const EdgeInsets.symmetric(horizontal: -20.0),
+          labelStyle:
+              const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          unselectedLabelStyle:
+              const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          tabs: widget.options.map((option) => Tab(text: option)).toList(),
+        ));
   }
 }
 
@@ -399,8 +426,168 @@ class GeneralPageWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final String place = businessLocation.address["road"] ??
+        businessLocation.address["locality"] ??
+        businessLocation.address["suburb"];
+    return Container(
+      // height: 800,
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+      color: AppColors.background,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(
+            Icons.location_on,
+            size: 25,
+          ),
+          SizedBox(
+            width: 10,
+          ),
+          MyText(
+            size: 16,
+            fontWeight: FontWeight.w600,
+            "${businessLocation.buildingNumber} $place",
+            textAlign: TextAlign.left,
+          )
+        ]),
+        SizedBox(
+          height: 10,
+        ),
+        ValueListenableBuilder(
+            valueListenable: SearchServices.isMetric,
+            builder: (_, isMetric, ___) {
+              return Row(children: [
+                const Icon(
+                  Icons.linear_scale_outlined,
+                  size: 25,
+                ),
+                const SizedBox(
+                  width: 10,
+                ),
+                MyText(
+                  size: 16,
+                  fontWeight: FontWeight.w600,
+                  "${businessLocation.getDistanceFromUser().toStringAsFixed(2)} ${isMetric ? "km" : "mi"}",
+                  textAlign: TextAlign.left,
+                )
+              ]);
+            }),
+        SizedBox(
+          height: 10,
+        ),
+        ConstrainedBox(
+          constraints:
+              BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 10),
+          child: ShaderMask(
+            shaderCallback: (Rect bounds) {
+              return const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Colors.black, Colors.black, Colors.transparent],
+                stops: [
+                  0.80,
+                  0.95,
+                  1.0
+                ], // Starts fading out near the right edge
+              ).createShader(bounds);
+            },
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int tagId in businessLocation.tags) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 0),
+                      decoration: BoxDecoration(
+                        // color: AppColors.leveled,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Material(
+                          color: AppColors.leveled,
+                          borderRadius: BorderRadius.circular(10),
+                          clipBehavior: Clip.hardEdge,
+                          child: InkWell(
+                            splashColor: AppColors.secondaryLeveled,
+                            highlightColor: AppColors.secondaryLeveled,
+                            onTap: () {
+                              SearchServices.searchBarController.text =
+                                  TagServices.tagLookup[tagId]!.name;
+                              context.push('/search/initial/homepagetag');
+                            },
+                            child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
+                                child: Row(children: [
+                                  Image.asset(
+                                    businessIconLookup[TagServices
+                                        .tagLookup[tagId]!.category]!,
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  SizedBox(width: 10),
+                                  MyText(
+                                    TagServices.tagLookup[tagId]!.name,
+                                    size: 14,
+                                    color: AppColors.text,
+                                  )
+                                ])),
+                          )),
+                    ),
+                    const SizedBox(width: 0),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class LocationPageWidget extends StatelessWidget {
+  const LocationPageWidget({super.key, required this.businessLocation});
+
+  final BusinessLocation businessLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
       height: 800,
+      color: AppColors.background,
+      child: Column(),
+    );
+  }
+}
+
+class ReviewsPageWidget extends StatelessWidget {
+  const ReviewsPageWidget({super.key, required this.businessLocation});
+
+  final BusinessLocation businessLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 800,
+      color: AppColors.background,
+      child: Column(),
+    );
+  }
+}
+
+class ExtraPageWidget extends StatelessWidget {
+  const ExtraPageWidget({super.key, required this.businessLocation});
+
+  final BusinessLocation businessLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 800,
+      color: AppColors.background,
+      child: Column(),
     );
   }
 }

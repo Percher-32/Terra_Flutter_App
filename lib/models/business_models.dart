@@ -1,3 +1,8 @@
+
+import 'package:latlong2/latlong.dart';
+import 'package:nextfind/services/user_services.dart';
+import 'package:nextfind/services/search_services.dart';
+
 class BusinessLocation {
   BusinessLocation({
     required this.locationId,
@@ -7,6 +12,7 @@ class BusinessLocation {
     required this.type,
     required this.address,
     required this.verified,
+    required this.buildingNumber,
     this.openHours,
     this.averageRating,
     this.thumbnailPath,
@@ -16,6 +22,7 @@ class BusinessLocation {
     this.links,
     this.description,
     this.phoneNumber,
+    required this.tags,
     this.timeZone = "Europe/London",
     this.imagePaths = const [],
   });
@@ -37,7 +44,18 @@ class BusinessLocation {
   final String? description;
   final String? phoneNumber;
   final String timeZone;
+  final int buildingNumber;
+  final List<int> tags;
+
+
   List<String> imagePaths;
+
+    double getDistanceFromUser(){
+    const distance = const Distance();
+
+    return distance(LatLng(UserService.userLocation[0],UserService.userLocation[1] ),LatLng(location[0],location[1] )) * (SearchServices.isMetric.value ? 1 : 1/ 1.60934);
+  }
+
 
   factory BusinessLocation.fromJson(Map<String, dynamic> json) {
     return BusinessLocation(
@@ -45,6 +63,9 @@ class BusinessLocation {
         businessId: json["business_id"],
         name: json["business_name"],
         type: json["primary_type"],
+      tags: List<int>.from(json["tags"]),
+
+        buildingNumber: json["building_number"],
         location: json["location"],
         address: json["address"],
         verified: json["verified"],
@@ -69,13 +90,13 @@ class MiniBusinessLocation {
       required this.location,
       required this.address,
       required this.verified,
-      required this.distance,
       this.openHours,
       this.averageRating,
       this.thumbnailPath,
       this.numRatings,
       this.over18 = false,
-      required this.buildingNumber,required this.tags});
+      required this.buildingNumber,
+      required this.tags});
 
   final String locationId;
   final String businessId;
@@ -84,7 +105,6 @@ class MiniBusinessLocation {
   final List<double> location;
   final Map address;
   final bool verified;
-  final double distance;
   final Map? openHours;
   final num? averageRating;
   final int? numRatings;
@@ -108,7 +128,6 @@ class MiniBusinessLocation {
         other.location == location &&
         other.address == address &&
         other.verified == verified &&
-        other.distance == distance &&
         other.openHours == openHours &&
         other.averageRating == averageRating &&
         other.over18 == over18 &&
@@ -120,22 +139,27 @@ class MiniBusinessLocation {
 
   @override
   int get hashCode => Object.hash(
-        locationId,
-        businessId,
-        name,
-        type,
-        location,
-        address,
-        verified,
-        distance,
-        openHours,
-        averageRating,
-        over18,
-        numRatings,
-        thumbnailPath,
-        buildingNumber,
-        tags
-      );
+      locationId,
+      businessId,
+      name,
+      type,
+      location,
+      address,
+      verified,
+      openHours,
+      averageRating,
+      over18,
+      numRatings,
+      thumbnailPath,
+      buildingNumber,
+      tags);
+
+
+  double getDistanceFromUser(){
+    const distance = const Distance();
+
+    return distance(LatLng(UserService.userLocation[0],UserService.userLocation[1] ),LatLng(location[0],location[1] ));
+  }
 
   factory MiniBusinessLocation.fromJson(Map<String, dynamic> json) {
     return MiniBusinessLocation(
@@ -147,7 +171,6 @@ class MiniBusinessLocation {
       tags: List<int>.from(json["tags"]),
       address: json["address"],
       verified: json["verified"],
-      distance: json["distance"] as double,
       openHours: json["open_hours"],
       averageRating: json["rating_average"],
       over18: json["over_18"],

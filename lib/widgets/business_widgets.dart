@@ -1,5 +1,4 @@
 import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nextfind/services/business_services.dart';
@@ -9,8 +8,12 @@ import 'package:nextfind/helpers/logger.dart';
 import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/page_moves.dart';
 import 'package:nextfind/services/tag_services.dart';
+import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
+
+
 
 bool isBetween(DateTime start, DateTime end, DateTime now) {
   return now.isAfter(start) && now.isBefore(end);
@@ -292,7 +295,7 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                               valueListenable: SearchServices.isMetric,
                               builder: (_, __, ___) {
                                 return BodyText(
-                                  "${miniBusinessLocation.distance.toStringAsFixed(2)} ${SearchServices.isMetric.value ? "km" : "mi"}",
+                                  "${(miniBusinessLocation.getDistanceFromUser()).toStringAsFixed(2)} ${SearchServices.isMetric.value ? "km" : "mi"}",
                                   color: AppColors.paleText,
                                   maxlines: 1,
                                   overflow: TextOverflow.fade,
