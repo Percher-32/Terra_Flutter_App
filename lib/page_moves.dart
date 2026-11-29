@@ -9,7 +9,6 @@ import 'package:nextfind/screens/businesspage.dart';
 import 'package:nextfind/screens/favorite_locations_page.dart';
 import 'package:flutter/services.dart';
 
-
 import 'package:go_router/go_router.dart';
 
 void showErrorMessage(BuildContext context, dynamic message) {
@@ -33,6 +32,11 @@ void showErrorMessage(BuildContext context, dynamic message) {
       });
 }
 
+void goToSearchPage(BuildContext context) {
+  context.go("/search/map");
+  SearchPageGlobals.reloadMap();
+}
+
 // Global route observer to track page visibility
 final RouteObserver<ModalRoute<void>> routeObserver =
     RouteObserver<ModalRoute<void>>();
@@ -43,87 +47,93 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
   StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         // return ScaffoldWithNavBar(navigationShell: navigationShell);
-         return AnnotatedRegion<SystemUiOverlayStyle>( value: const SystemUiOverlayStyle( statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark, ), child:  Scaffold(
-            body: navigationShell,
-            bottomNavigationBar: NavigationBar(
-                indicatorShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                      12.0), // Adjust corner roundness here
-                ),
-                backgroundColor: AppColors.background,
-                height: 50.0,
-                indicatorColor: AppColors.background,
-                overlayColor: WidgetStateProperty.resolveWith((states) {
-                  // Color and style when the tab is NOT selected
-                  return const Color.fromARGB(81, 163, 222, 0);
-                }),
-                labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    // Color and style when the tab IS selected
-                    return const TextStyle(
-                      color: AppColors.text,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      height: 0.1,
-                    );
-                  }
-                  // Color and style when the tab is NOT selected
-                  return const TextStyle(
-                    color: AppColors.deselected,
-                    fontSize: 12,
-                    height: 0.1,
-                  );
-                }),
-                selectedIndex: navigationShell.currentIndex,
-                labelPadding: const EdgeInsets.only(bottom: 10),
-                onDestinationSelected: (index) {
-                  if (index != 1) {
-                    SearchPageGlobals.mapReady = false;
-                  }
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            ),
+            child: Scaffold(
+                body: navigationShell,
+                bottomNavigationBar: NavigationBar(
+                    indicatorShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                          12.0), // Adjust corner roundness here
+                    ),
+                    backgroundColor: AppColors.background,
+                    height: 50.0,
+                    indicatorColor: AppColors.background,
+                    overlayColor: WidgetStateProperty.resolveWith((states) {
+                      // Color and style when the tab is NOT selected
+                      return const Color.fromARGB(81, 163, 222, 0);
+                    }),
+                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        // Color and style when the tab IS selected
+                        return const TextStyle(
+                          color: AppColors.text,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          height: 0.1,
+                        );
+                      }
+                      // Color and style when the tab is NOT selected
+                      return const TextStyle(
+                        color: AppColors.deselected,
+                        fontSize: 12,
+                        height: 0.1,
+                      );
+                    }),
+                    selectedIndex: navigationShell.currentIndex,
+                    labelPadding: const EdgeInsets.only(bottom: 10),
+                    onDestinationSelected: (index) {
+                      navigationShell.goBranch(
+                        index,
+                        initialLocation: index == navigationShell.currentIndex,
+                      );
 
-                  navigationShell.goBranch(
-                    index,
-                    initialLocation: index == navigationShell.currentIndex,
-                  );
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.home_outlined,
-                      color: AppColors.deselected,
-                    ),
-                    selectedIcon: Icon(
-                      Icons.home,
-                      color: AppColors.text,
-                    ),
-                    label: 'Home',
-                    tooltip: "homepage",
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.search,
-                      color: AppColors.deselected,
-                    ),
-                    selectedIcon: Icon(
-                      Icons.search,
-                      color: AppColors.text,
-                    ),
-                    label: 'Search',
-                    tooltip: "Search for businesses",
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.person_outline,
-                      color: AppColors.deselected,
-                    ),
-                    selectedIcon: Icon(
-                      Icons.person,
-                      color: AppColors.text,
-                    ),
-                    label: 'Profile',
-                    tooltip: "view Profile and Settings",
-                  ),
-                ])));
+                      if (index == 1) {
+                        SearchPageGlobals.reloadMap();
+                      }
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.home_outlined,
+                          color: AppColors.deselected,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.home,
+                          color: AppColors.text,
+                        ),
+                        label: 'Home',
+                        tooltip: "homepage",
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.search,
+                          color: AppColors.deselected,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.search,
+                          color: AppColors.text,
+                        ),
+                        label: 'Search',
+                        tooltip: "Search for businesses",
+                      ),
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.person_outline,
+                          color: AppColors.deselected,
+                        ),
+                        selectedIcon: Icon(
+                          Icons.person,
+                          color: AppColors.text,
+                        ),
+                        label: 'Profile',
+                        tooltip: "view Profile and Settings",
+                      ),
+                    ])));
       },
       branches: [
         StatefulShellBranch(routes: [
@@ -137,7 +147,7 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
             path: "/search/map",
             builder: (context, state) => const MapSearchView(),
             onExit: (context, state) {
-              SearchPageGlobals.mapReady = false;
+              // SearchPageGlobals.mapReady = false;
               return true;
             },
           )

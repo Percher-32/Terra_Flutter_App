@@ -1,7 +1,5 @@
 // import 'dart:math';
 
-import 'dart:nativewrappers/_internal/vm/lib/ffi_allocation_patch.dart';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
@@ -425,7 +423,7 @@ class OptionsNotchState extends State<OptionsNotch> {
           padding: EdgeInsets.zero,
           labelColor: AppColors.text,
           unselectedLabelColor: AppColors.deselected,
-          labelPadding: const EdgeInsets.symmetric(horizontal: 20.0),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 30.0),
           indicatorPadding: const EdgeInsets.symmetric(horizontal: -20.0),
           labelStyle:
               const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -447,48 +445,68 @@ class GeneralPageWidget extends StatelessWidget {
         businessLocation.address["locality"] ??
         businessLocation.address["suburb"];
 
-    final Widget ratingWidget = Row(children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        decoration: BoxDecoration(
-            color: AppColors.primary, borderRadius: BorderRadius.circular(5)),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.star_rounded,
-              color: AppColors.text,
+    final Widget ratingWidget = businessLocation.averageRating != null
+        ? Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(5)),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 5,
+                  ),
+                  MyText(
+                    size: 18,
+                    fontWeight: FontWeight.w700,
+                    businessLocation.averageRating!.toStringAsFixed(2),
+                    color: AppColors.text,
+                  ),
+                  const Icon(
+                    Icons.star_rounded,
+                    color: AppColors.text,
+                    size: 35,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(
-              width: 5,
-            ),
-            LabelText(
-              "${businessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
-              color: AppColors.text,
-            ),
-          ],
-        ),
-      ),
-      SizedBox(width: 5),
-      businessLocation.averageRating == null
-          ? SizedBox()
-          : MyText(
-              size: 17,
+            SizedBox(width: 5),
+            MyText(
+              size: 18,
               fontWeight: FontWeight.w600,
-              "(${businessLocation.numRatings ?? "-"})",
+              "(${businessLocation.numRatings} ratings)",
               color: AppColors.paleText,
-            )
-    ]);
+            ),
+          ])
+        : const MyText(
+            size: 18,
+            fontWeight: FontWeight.w600,
+            "no ratings yet",
+            color: AppColors.paleText,
+          );
     return Container(
       // height: 800,
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       color: AppColors.background,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SubSubHeading("${businessLocation.type}AAAAA"),
         ratingWidget,
         const SizedBox(
           height: 10,
         ),
         Row(children: [
+          Image.asset(
+            businessIconLookup[businessLocation.type]!,
+            width: 32,
+            height: 32,
+          ),
+          SizedBox(width: 10),
+          SubSubHeading("${businessTypeLookup[businessLocation.type]}"),
+        ]),
+        const SizedBox(
+          height: 20,
+        ),
+        Wrap(children: [
           const Icon(
             Icons.location_on,
             size: 25,
@@ -501,33 +519,46 @@ class GeneralPageWidget extends StatelessWidget {
             fontWeight: FontWeight.w600,
             "${businessLocation.buildingNumber} $place",
             textAlign: TextAlign.left,
-          )
+          ),
+          Expanded(child: SizedBox()),
+          ValueListenableBuilder(
+              valueListenable: SearchServices.isMetric,
+              builder: (_, isMetric, ___) {
+                return Row(children: [
+                  const Icon(
+                    Icons.linear_scale_outlined,
+                    size: 25,
+                  ),
+                  const SizedBox(
+                    width: 10,
+                  ),
+                  MyText(
+                    size: 16,
+                    fontWeight: FontWeight.w600,
+                    "${businessLocation.getDistanceFromUser().toStringAsFixed(0)} ${isMetric ? "km" : "mi"}",
+                    textAlign: TextAlign.left,
+                  )
+                ]);
+              }),
         ]),
         const SizedBox(
           height: 10,
         ),
-        ValueListenableBuilder(
-            valueListenable: SearchServices.isMetric,
-            builder: (_, isMetric, ___) {
-              return Row(children: [
-                const Icon(
-                  Icons.linear_scale_outlined,
-                  size: 25,
-                ),
-                const SizedBox(
-                  width: 10,
-                ),
-                MyText(
-                  size: 16,
-                  fontWeight: FontWeight.w600,
-                  "${businessLocation.getDistanceFromUser().toStringAsFixed(0)} ${isMetric ? "km" : "mi"}",
-                  textAlign: TextAlign.left,
-                )
-              ]);
-            }),
         const SizedBox(
           height: 10,
         ),
+        businessLocation.description != null ||
+                businessLocation.description != ""
+            ? Column(children: [
+                BodyText(
+                  businessLocation.description!,
+                  maxlines: 3,
+                ),
+                SizedBox(
+                  height: 20,
+                )
+              ])
+            : SizedBox(),
         const SubSubHeading("Tags"),
         Container(
             color: AppColors.barelyLeveled,

@@ -73,7 +73,7 @@ class BusinessLocation {
         averageRating: json["rating_average"],
         over18: json["over_18"],
         numRatings: json["rating_count"],
-        description: json["description"] ?? "",
+        description: json["business_description"] ?? "",
         website: json["website"],
         links: json["links"],
         timeZone: json["timezone"] ?? "Europe/London",

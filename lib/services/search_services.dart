@@ -24,7 +24,6 @@ class SearchPageGlobals {
   static final ValueNotifier<bool> reloadUserPositionTrigger =
       ValueNotifier(false);
 
-  static bool mapReady = false;
 
   static final ValueNotifier<bool> isLoading = ValueNotifier(false);
 
@@ -65,12 +64,8 @@ class SearchPageGlobals {
     }
   }
 
-  static void runSearch() {
-    runSearchTrigger.value = !runSearchTrigger.value;
-  }
-
   static Future<void> runSearchApiCall() async {
-    if (isLoading.value || !mapReady) return;
+    if (isLoading.value) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       isLoading.value = true;
@@ -284,7 +279,7 @@ class SearchServices {
                 width: 300,
                 child: const MyText("Search", color: AppColors.text),
                 onPressed: () {
-                  parentContext.go("/search/map");
+                  goToSearchPage(parentContext);
                 },
               ),
             ],
@@ -479,8 +474,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                       controller:
                                           SearchServices.searchBarController,
                                       onSubmitted: (_) {
-                                        context.go("/search/map");
-                                        SearchPageGlobals.runSearch();
+                                        goToSearchPage(context);
                                       },
                                       size: 16,
                                     ),
@@ -584,8 +578,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                                             searchItem.name) {
                                                           context.go(
                                                               "/search/map");
-                                                          SearchPageGlobals
-                                                              .runSearch();
+                                                          goToSearchPage(context);
                                                         }
                                                         SearchServices
                                                             .searchBarController
@@ -642,9 +635,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                     splashColor: AppColors.primary,
                                     highlightColor: AppColors.primary,
                                     onTap: () {
-                                      context.go("/search/map");
-
-                                      SearchPageGlobals.runSearch();
+                                      goToSearchPage(context);
                                     },
                                     child: const SizedBox(
                                         width: 300,

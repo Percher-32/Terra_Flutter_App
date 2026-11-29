@@ -51,8 +51,10 @@ class _HomePageState extends State<HomePage> {
       return null;
     }
 
-    final nearbyBusinesses = await BusinessService.getNearbyBusinesses(
-        location: UserService.userLocation, sort: "RAT", maxdist: 500);
+    List<MiniBusinessLocation>? nearbyBusinesses =
+        await BusinessService.getNearbyBusinesses(
+            location: UserService.userLocation, sort: "RAT", maxdist: 500);
+
 
     final trendingMiniBusLocations =
         await BusinessService.getTrendingBusinesses();
@@ -66,7 +68,6 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: const PreferredSize(
-          
             preferredSize: Size.fromHeight(80),
             child: Column(children: [
               SizedBox(height: 50),
@@ -125,7 +126,7 @@ class _HomePageState extends State<HomePage> {
                             } else {
                               return TrendScrollWidget(
                                 trendingBusinesses:
-                                    snapshot.data!.trendingBusinesses!,
+                                    snapshot.data!.nearbyBusinesses!,
                                 title: names[index - 1],
                                 index: index,
                               );
@@ -166,7 +167,6 @@ class TrendScrollWidget extends StatelessWidget {
         color: AppColors.text,
       ),
       SizedBox(
-          // height: 500,
           child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
@@ -175,8 +175,6 @@ class TrendScrollWidget extends StatelessWidget {
                   BusinessLocationThumbnail(
                     locationId: trendingBusinesses[i].locationId,
                   ),
-                  // Add a separator space after every item except the last one
-                  // if (i < trendingBusinesses.length - 1)
                   const SizedBox(width: 20),
                 ],
                 const SizedBox(width: 10),

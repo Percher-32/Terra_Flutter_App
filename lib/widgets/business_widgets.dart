@@ -185,6 +185,8 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                         Positioned(
                             right: 0,
                             child: IconButton(
+                                tooltip:
+                                    "Tap to add this business to favorites",
                                 onPressed: () {},
                                 style: IconButton.styleFrom(
                                   backgroundColor: AppColors.leveled.withValues(
@@ -210,39 +212,46 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.left,
                     )),
-                    Column(children: [
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 3),
-                        decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(5)),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.star_rounded,
-                              color: AppColors.text,
+                    Tooltip(
+                      message: miniBusinessLocation.averageRating == null
+                          ? "no ratings yet"
+                          : "${miniBusinessLocation.averageRating!.toStringAsFixed(2)}/10 rating , ${miniBusinessLocation.numRatings} ratings",
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 3),
+                            decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(5)),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: AppColors.text,
+                                ),
+                                const SizedBox(
+                                  width: 5,
+                                ),
+                                LabelText(
+                                  "${miniBusinessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
+                                  color: AppColors.text,
+                                ),
+                              ],
                             ),
-                            const SizedBox(
-                              width: 5,
-                            ),
-                            LabelText(
-                              "${miniBusinessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
-                              color: AppColors.text,
-                            ),
-                          ],
-                        ),
+                          ),
+                          SizedBox(
+                              width: 63,
+                              child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: LabelText(
+                                    "(${miniBusinessLocation.numRatings ?? "-"})",
+                                    color: AppColors.paleText,
+                                  ))),
+                        ],
                       ),
-                      SizedBox(
-                          width: 63,
-                          child: Align(
-                              alignment: Alignment.centerRight,
-                              child: LabelText(
-                                "(${miniBusinessLocation.numRatings ?? "-"})",
-                                color: AppColors.paleText,
-                              ))),
-                    ]),
+                    ),
                     const SizedBox(
                       width: 5,
                     )
@@ -333,39 +342,48 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               for (int tagId in miniBusinessLocation.tags) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 4, vertical: 0),
-                                  decoration: BoxDecoration(
-                                    // color: AppColors.leveled,
-                                    borderRadius: BorderRadius.circular(4),
+                                Tooltip(
+                                  message:
+                                      "Tap to Search for '${TagServices.tagLookup[tagId]!.name}'",
+                                  preferBelow: true,
+                                  verticalOffset: 24,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 0),
+                                    decoration: BoxDecoration(
+                                      // color: AppColors.leveled,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Material(
+                                        color: AppColors.leveled,
+                                        borderRadius: BorderRadius.circular(10),
+                                        clipBehavior: Clip.hardEdge,
+                                        child: InkWell(
+                                          splashColor:
+                                              AppColors.secondaryLeveled,
+                                          highlightColor:
+                                              AppColors.secondaryLeveled,
+                                          onTap: () {
+                                            SearchServices
+                                                    .searchBarController.text =
+                                                TagServices
+                                                    .tagLookup[tagId]!.name;
+                                            context.push(
+                                                '/search/initial/homepagetag');
+                                          },
+                                          child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5),
+                                              child: MyText(
+                                                TagServices
+                                                    .tagLookup[tagId]!.name,
+                                                size: 12,
+                                                color: AppColors.text,
+                                              )),
+                                        )),
                                   ),
-                                  child: Material(
-                                      color: AppColors.leveled,
-                                      borderRadius: BorderRadius.circular(10),
-                                      clipBehavior: Clip.hardEdge,
-                                      child: InkWell(
-                                        splashColor: AppColors.secondaryLeveled,
-                                        highlightColor:
-                                            AppColors.secondaryLeveled,
-                                        onTap: () {
-                                          SearchServices
-                                                  .searchBarController.text =
-                                              TagServices
-                                                  .tagLookup[tagId]!.name;
-                                          context.push(
-                                              '/search/initial/homepagetag');
-                                        },
-                                        child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 5),
-                                            child: MyText(
-                                              TagServices
-                                                  .tagLookup[tagId]!.name,
-                                              size: 12,
-                                              color: AppColors.text,
-                                            )),
-                                      )),
                                 ),
                                 const SizedBox(width: 0),
                               ],

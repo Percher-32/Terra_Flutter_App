@@ -161,7 +161,6 @@ class MyTextInputWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    SearchPageGlobals.mapReady = false;
 
     return Container(
         color: AppColors.background,

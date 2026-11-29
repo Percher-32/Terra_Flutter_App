@@ -381,7 +381,7 @@ class SearchPageBody extends StatelessWidget {
             color: AppColors.text,
           ),
           onPressed: () {
-            SearchPageGlobals.mapReady = false;
+            // SearchPageGlobals.mapReady = false;
             SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
           },
         ));

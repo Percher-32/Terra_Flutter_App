@@ -11,6 +11,7 @@ import 'package:nextfind/widgets/business_widgets.dart';
 import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/services/lifecycle_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
+import 'package:nextfind/page_moves.dart';
 import 'package:nextfind/models/business_models.dart';
 import 'package:nextfind/helpers/logger.dart';
 import 'dart:ui' as ui;
@@ -20,6 +21,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 String getRandomString(int length) {
   const chars =
       'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890';
@@ -45,29 +47,37 @@ class MapSearchView extends StatefulWidget {
 
 class _MapSearchViewState extends State<MapSearchView>
     with SingleTickerProviderStateMixin {
-  bool _lockCamera = false;
-  bool initComplete = false;
+  late bool _lockCamera;
+  late bool initComplete;
 
-  bool userSourceAdded = false;
+  late bool userSourceAdded;
 
-  bool sourceAddedAlready = false;
+  late bool sourceAddedAlready;
+
+  late bool mapReady;
 
   double? fullScreenHeight;
 
   @override
   void initState() {
     initComplete = false;
+    mapReady = false;
+    sourceAddedAlready = false;
+    userSourceAdded = false;
+    _lockCamera = false;
 
     super.initState();
 
-    SearchPageGlobals.mapReady = false;
+    mapReady = false;
 
     SearchPageGlobals.runSearchTrigger.addListener(() async {
+      if (!mapReady) return;
       await SearchPageGlobals.runSearchApiCall();
       await _updateBusinessIconPotisions();
     });
 
     SearchPageGlobals.reloadUserPositionTrigger.addListener(() async {
+      if (!mapReady) return;
       await _updateUserPointPosition(UserService.userLocation);
     });
 
@@ -122,7 +132,7 @@ class _MapSearchViewState extends State<MapSearchView>
       }
 
       // Double-check map state before doing expensive image processing
-      if (!SearchPageGlobals.mapReady ||
+      if (!mapReady ||
           SearchPageGlobals.mapMode.value == MainSearchPageMode.list) {
         return null;
       }
@@ -141,7 +151,7 @@ class _MapSearchViewState extends State<MapSearchView>
         final Uint8List? imageList = byteData?.buffer.asUint8List();
 
         if (imageList != null) {
-          if (!SearchPageGlobals.mapReady ||
+          if (!mapReady ||
               SearchPageGlobals.mapMode.value == MainSearchPageMode.list) {
             return null;
           }
@@ -164,7 +174,7 @@ class _MapSearchViewState extends State<MapSearchView>
 
   @override
   void dispose() {
-    SearchPageGlobals.mapReady = false;
+    mapReady = false;
     super.dispose();
   }
 
@@ -247,7 +257,7 @@ class _MapSearchViewState extends State<MapSearchView>
     try {
       if (!mounted ||
           SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
-          !SearchPageGlobals.mapReady) {
+          !mapReady) {
         SearchPageGlobals.businessMarkerIconCache.clear();
         return;
       }
@@ -270,7 +280,8 @@ class _MapSearchViewState extends State<MapSearchView>
 
         if (!mounted ||
             SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
-            !SearchPageGlobals.mapReady || businessMarker == null) {
+            !mapReady ||
+            businessMarker == null) {
           SearchPageGlobals.businessMarkerIconCache.clear();
           return;
         }
@@ -282,7 +293,7 @@ class _MapSearchViewState extends State<MapSearchView>
 
   ///* This function removes all the previous icons and adds new ones.
   Future<void> _updateBusinessIconPotisions() async {
-    if (!SearchPageGlobals.mapReady) return;
+    if (!mapReady || SearchPageGlobals.isLoading.value) return;
 
     SearchPageGlobals.isLoading.value = true;
 
@@ -317,23 +328,23 @@ class _MapSearchViewState extends State<MapSearchView>
 
     final geoJsonData = {"type": "FeatureCollection", "features": features};
 
-    try {
-      if (sourceAddedAlready && !NextfindDebugOptions.remakeMapLibreLayer) {
-        await SearchPageGlobals.mapController!
-            .setGeoJsonSource("business_markers_source", geoJsonData);
-        SearchPageGlobals.isLoading.value = false;
-      } else {
-        await loadAndRegisterWidgetIcon(
-            context,
-            Container(
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: AppColors.text),
-              width: 10,
-              height: 10,
-            ),
-            "mini_icon");
+    // try {
+    if (sourceAddedAlready && !NextfindDebugOptions.remakeMapLibreLayer) {
+      await SearchPageGlobals.mapController!
+          .setGeoJsonSource("business_markers_source", geoJsonData);
+      SearchPageGlobals.isLoading.value = false;
+    } else {
+      await loadAndRegisterWidgetIcon(
+          context,
+          Container(
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20), color: AppColors.text),
+            width: 10,
+            height: 10,
+          ),
+          "mini_icon");
 
+      if (!sourceAddedAlready) {
         await SearchPageGlobals.mapController!.addSource(
           "business_markers_source",
           map_gl.GeojsonSourceProperties(
@@ -359,78 +370,95 @@ class _MapSearchViewState extends State<MapSearchView>
             data: geoJsonData,
           ),
         );
-
         SearchPageGlobals.mapController!.onFeatureTapped
             .add((point, coordinates, id, layerId, annotation) async {
           await onBusinessMarkerTapped(
               point, coordinates, id, layerId, annotation);
         });
-      }
+      }else{
+              await SearchPageGlobals.mapController!
+          .setGeoJsonSource("business_markers_source", geoJsonData);
+      } 
+    }
 
-      if (NextfindDebugOptions.remakeMapLibreLayer) {
+    //* Delete Old Layers
+
+    if (NextfindDebugOptions.remakeMapLibreLayer) {
+      try {
+        
         await SearchPageGlobals.mapController!.removeLayer("mini_icons_layer");
+      
+
+      
         await SearchPageGlobals.mapController!
             .removeLayer("unique_markers_layer");
+      } catch (e) {
+        // Safely catches the error if the layer is already gone
+        log.i("Ignored missing layer error: $e");
       }
-
-      if (!sourceAddedAlready || (NextfindDebugOptions.remakeMapLibreLayer)) {
-        //* Tiny Dots
-        await SearchPageGlobals.mapController!.addSymbolLayer(
-          "business_markers_source_mini_icons",
-          "mini_icons_layer",
-          belowLayerId: "user_marker_layer",
-          const map_gl.SymbolLayerProperties(
-            iconImage: "mini_icon",
-            iconSize: kIsWeb ? 1/2 : 1,
-            iconOffset: [-10, 5],
-            iconAllowOverlap: true,
-          ),
-        );
-        //* Main Icons
-        await SearchPageGlobals.mapController!.addSymbolLayer(
-          "business_markers_source",
-          "unique_markers_layer",
-          belowLayerId: "user_marker_layer",
-          filter: [
-            '!',
-            ['has', 'point_count']
-          ],
-          map_gl.SymbolLayerProperties(
-            textField: [
-              'concat',
-              ['get', 'name'],
-              "\n ",
-              ["get", "rating"],
-              " (",
-              ['get', 'index'],
-              ")",
-            ],
-            textJustify: 'left',
-            textSize: 12,
-            textAnchor: 'left',
-            textOffset: [1.2, 0.5],
-            textFont: ['Open Sans Bold', 'Arial Unicode MS Regular'],
-            textColor: AppColors.text.toHexStringRGB(),
-            iconImage: [
-              'get',
-              'iconId'
-            ], // 3. Tells it to read the 'id' property from your GeoJSON
-            iconSize: kIsWeb?1.2/2 : 1.2 , // 4. Size scaling
-            textAllowOverlap: true,
-            symbolSortKey: ['get', 'index'],
-            // iconAllowOverlap:
-            //     true,
-          ),
-        );
-      }
-    } catch (e) {
-      log.e(e);
-      // showErrorMessage(context, e.toString());
-      SearchPageGlobals.mapReady = false;
-    } finally {
-      SearchPageGlobals.isLoading.value = false;
-      sourceAddedAlready = true;
+          
+      
     }
+
+    //* Add Layers
+    if (!sourceAddedAlready || NextfindDebugOptions.remakeMapLibreLayer) {
+      //* Tiny Dots
+      await SearchPageGlobals.mapController!.addSymbolLayer(
+        "business_markers_source_mini_icons",
+        "mini_icons_layer",
+        belowLayerId: "user_marker_layer",
+        const map_gl.SymbolLayerProperties(
+          iconImage: "mini_icon",
+          iconSize: kIsWeb ? 1 / 2 : 1,
+          iconOffset: [-10, 5],
+          iconAllowOverlap: true,
+        ),
+      );
+      //* Main Icons
+      await SearchPageGlobals.mapController!.addSymbolLayer(
+        "business_markers_source",
+        "unique_markers_layer",
+        belowLayerId: "user_marker_layer",
+        filter: [
+          '!',
+          ['has', 'point_count']
+        ],
+        map_gl.SymbolLayerProperties(
+          textField: [
+            'concat',
+            ['get', 'name'],
+            "\n ",
+            ["get", "rating"],
+            " (",
+            ['get', 'index'],
+            ")",
+          ],
+          textJustify: 'left',
+          textSize: 12,
+          textAnchor: 'left',
+          textOffset: [1.2, 0.5],
+          textFont: ['Open Sans Bold', 'Arial Unicode MS Regular'],
+          textColor: AppColors.text.toHexStringRGB(),
+          iconImage: [
+            'get',
+            'iconId'
+          ], // 3. Tells it to read the 'id' property from your GeoJSON
+          iconSize: kIsWeb ? 1.2 / 2 : 1.2, // 4. Size scaling
+          textAllowOverlap: true,
+          symbolSortKey: ['get', 'index'],
+          // iconAllowOverlap:
+          //     true,
+        ),
+      );
+    }
+    // } catch (e) {
+    // log.e(e);
+    // showErrorMessage(context, e.toString());
+    // mapReady = false;
+    // } finally {
+    SearchPageGlobals.isLoading.value = false;
+    sourceAddedAlready = true;
+    // }
   }
 
   Future<void> onBusinessMarkerTapped(
@@ -454,7 +482,9 @@ class _MapSearchViewState extends State<MapSearchView>
       if (isCluster) {
         chosenIndex = (properties["min_index"] as double).toInt();
       } else {
-        chosenIndex = (properties["index"] as double).toInt();
+        chosenIndex = properties["index"].runtimeType == int
+            ? properties["index"]
+            : (properties["index"] as double).toInt();
       }
 
       final selectedMiniBusinessLocation =
@@ -497,21 +527,15 @@ class _MapSearchViewState extends State<MapSearchView>
         rotateGesturesEnabled: !_lockCamera,
         tiltGesturesEnabled: !_lockCamera,
         onMapCreated: (controller) async {
-          SearchPageGlobals.mapReady = false;
+          mapReady = false;
           SearchPageGlobals.mapController = controller;
         },
         onStyleLoadedCallback: () async {
           if (!lifecycle.isPaused) {
-            SearchPageGlobals.mapReady = true;
+            mapReady = true;
             SearchPageGlobals.reloadUserPosition();
+            SearchPageGlobals.reloadMap();
           }
-          SearchPageGlobals.reloadMap();
-        },
-        onCameraMove: (cameraPosition) async {
-          SearchPageGlobals.mapReady = true;
-        },
-        onMapIdle: () async {
-          SearchPageGlobals.mapReady = true;
         },
         onMapClick: (_, map_gl.LatLng latLng) {
           if (SearchPageGlobals.mapMode.value == MainSearchPageMode.choosing) {
@@ -536,44 +560,44 @@ class _MapSearchViewState extends State<MapSearchView>
             child: const MySearchBar(tag: "mapviewtag")),
       ),
       ValueListenableBuilder<MainSearchPageMode>(
-              valueListenable: SearchPageGlobals.mapMode,
-              builder: (_, choosing, __) {
-                if (choosing != MainSearchPageMode.thumbnail) {
-                  return const SizedBox();
-                }
-                if (SearchPageGlobals.chosenBusinessLocation == null) {
-                  return const SizedBox();
-                }
+        valueListenable: SearchPageGlobals.mapMode,
+        builder: (_, choosing, __) {
+          if (choosing != MainSearchPageMode.thumbnail) {
+            return const SizedBox();
+          }
+          if (SearchPageGlobals.chosenBusinessLocation == null) {
+            return const SizedBox();
+          }
 
-                return Positioned(
-                  bottom: 60,
-                  // left: 20,
-                  child: BusinessLocationThumbnail(
-                      locationId:
-                          SearchPageGlobals.chosenBusinessLocation!.locationId),
-                );
-              },
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: SearchPageGlobals.isLoading,
-              builder: (_, choosing, __) {
-                if ([MainSearchPageMode.thumbnail, MainSearchPageMode.list]
-                        .contains(SearchPageGlobals.mapMode.value) ||
-                    !choosing) {
-                  return const SizedBox();
-                }
+          return Positioned(
+            bottom: 60,
+            // left: 20,
+            child: BusinessLocationThumbnail(
+                locationId:
+                    SearchPageGlobals.chosenBusinessLocation!.locationId),
+          );
+        },
+      ),
+      ValueListenableBuilder<bool>(
+        valueListenable: SearchPageGlobals.isLoading,
+        builder: (_, choosing, __) {
+          if ([MainSearchPageMode.thumbnail, MainSearchPageMode.list]
+                  .contains(SearchPageGlobals.mapMode.value) ||
+              !choosing) {
+            return const SizedBox();
+          }
 
-                return const Center(
-                    child: SizedBox(
-                  width: 200,
-                  height: 200,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 14,
-                    color: AppColors.text,
-                  ),
-                ));
-              },
+          return const Center(
+              child: SizedBox(
+            width: 200,
+            height: 200,
+            child: CircularProgressIndicator(
+              strokeWidth: 14,
+              color: AppColors.text,
             ),
+          ));
+        },
+      ),
     ]);
   }
 }
