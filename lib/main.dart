@@ -11,7 +11,6 @@ import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/helpers/networking.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nextfind/page_moves.dart';
-
 import 'dart:io';
 import 'package:flutter/services.dart';
 

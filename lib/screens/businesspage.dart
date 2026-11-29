@@ -1,5 +1,7 @@
 // import 'dart:math';
 
+import 'dart:nativewrappers/_internal/vm/lib/ffi_allocation_patch.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
@@ -29,8 +31,8 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
 
   late ValueNotifier<int> currentIndex;
 
-  static final ScrollController scrollController = ScrollController();
-  static final ValueNotifier<double> scrollOffset = ValueNotifier(0.0);
+  final ScrollController scrollController = ScrollController();
+  final ValueNotifier<double> scrollOffset = ValueNotifier(0.0);
 
   @override
   void initState() {
@@ -64,13 +66,10 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
                       color: AppColors.barelyLeveled,
                       child: SafeArea(
                           child: ValueListenableBuilder(
-                              valueListenable:
-                                  BusinessLocationFullPageState.scrollOffset,
+                              valueListenable: scrollOffset,
                               builder: (_, __, ___) {
                                 final double rawProgress =
-                                    (BusinessLocationFullPageState
-                                                .scrollOffset.value /
-                                            (390 + 50))
+                                    (scrollOffset.value / (390 + 50))
                                         .clamp(0, 1);
                                 double scrollClamped =
                                     Curves.easeInExpo.transform(rawProgress);
@@ -115,7 +114,9 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
                               }))),
                 ),
                 body: BusinessLocationPageWidget(
-                    businessLocation: businessLocation, imageUrl: imageUrl));
+                    businessLocation: businessLocation,
+                    imageUrl: imageUrl,
+                    controller: scrollController));
           } else if (snapshot.hasError) {
             log.e(
                 "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
@@ -129,9 +130,13 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
 
 class BusinessLocationPageWidget extends StatefulWidget {
   const BusinessLocationPageWidget(
-      {super.key, required this.businessLocation, required this.imageUrl});
+      {super.key,
+      required this.businessLocation,
+      required this.imageUrl,
+      required this.controller});
 
   final BusinessLocation businessLocation;
+  final ScrollController controller;
   final String imageUrl;
 
   @override
@@ -145,37 +150,49 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
   late List options;
   late List<GlobalKey> sectionKeys;
   static bool isManualScrolling = false;
+  late Map<GlobalKey, double> sectionHeightCache;
   @override
   void initState() {
     super.initState();
     options = ["General", "Location", "Reviews", "Menu"];
+    sectionHeightCache = {};
     sectionKeys = List.generate(options.length, (_) => GlobalKey());
     tabController =
         TabController(length: options.length, initialIndex: 0, vsync: this);
 
-    BusinessLocationFullPageState.scrollController.addListener(onScroll);
-
-    // tabController.addListener(() {
-    //   if (mounted) setState(() {});
-    // });
+    widget.controller.addListener(onScroll);
   }
 
   void onScroll() {
     if (isManualScrolling) return;
 
     for (int i = 0; i < sectionKeys.length; i++) {
-      final context = sectionKeys[i].currentContext;
-      if (context != null) {
-        final renderBox = context.findRenderObject() as RenderBox?;
-        if (renderBox != null && renderBox.hasSize) {
-          final position = renderBox.localToGlobal(Offset.zero);
-          // If the section top is near the pinned header area
-          if (position.dy >= 0 && position.dy < 250) {
-            if (tabController.index != i) {
-              tabController.animateTo(i);
-            }
-            break;
+      final sectionKey = sectionKeys[i];
+      final sectionContext = sectionKey.currentContext;
+      if (sectionContext != null) {
+        double? sectionHeight = null;
+        if (!sectionHeightCache.containsKey(sectionKey)) {
+          final sectionRenderBox =
+              sectionContext.findRenderObject() as RenderBox?;
+          if (sectionRenderBox != null && sectionRenderBox.hasSize) {
+            final position = sectionRenderBox.localToGlobal(Offset.zero);
+            sectionHeight = position.dy;
+            sectionHeightCache[sectionKey] = position.dy;
           }
+        } else {
+          sectionHeight = sectionHeightCache[sectionKey];
+        }
+
+        if (sectionHeight == null) {
+          return;
+        }
+
+        if (sectionHeight - widget.controller.offset >= 0 &&
+            sectionHeight - widget.controller.offset < 250) {
+          if (tabController.index != i) {
+            tabController.animateTo(i);
+          }
+          break;
         }
       }
     }
@@ -239,7 +256,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
 
     return Scaffold(
         body: CustomScrollView(
-      controller: BusinessLocationFullPageState.scrollController,
+      controller: widget.controller,
       slivers: [
         SliverToBoxAdapter(
             child: SizedBox(
@@ -429,17 +446,54 @@ class GeneralPageWidget extends StatelessWidget {
     final String place = businessLocation.address["road"] ??
         businessLocation.address["locality"] ??
         businessLocation.address["suburb"];
+
+    final Widget ratingWidget = Row(children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        decoration: BoxDecoration(
+            color: AppColors.primary, borderRadius: BorderRadius.circular(5)),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.star_rounded,
+              color: AppColors.text,
+            ),
+            const SizedBox(
+              width: 5,
+            ),
+            LabelText(
+              "${businessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
+              color: AppColors.text,
+            ),
+          ],
+        ),
+      ),
+      SizedBox(width: 5),
+      businessLocation.averageRating == null
+          ? SizedBox()
+          : MyText(
+              size: 17,
+              fontWeight: FontWeight.w600,
+              "(${businessLocation.numRatings ?? "-"})",
+              color: AppColors.paleText,
+            )
+    ]);
     return Container(
       // height: 800,
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       color: AppColors.background,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SubSubHeading("${businessLocation.type}AAAAA"),
+        ratingWidget,
+        const SizedBox(
+          height: 10,
+        ),
         Row(children: [
-          Icon(
+          const Icon(
             Icons.location_on,
             size: 25,
           ),
-          SizedBox(
+          const SizedBox(
             width: 10,
           ),
           MyText(
@@ -449,7 +503,7 @@ class GeneralPageWidget extends StatelessWidget {
             textAlign: TextAlign.left,
           )
         ]),
-        SizedBox(
+        const SizedBox(
           height: 10,
         ),
         ValueListenableBuilder(
@@ -466,82 +520,98 @@ class GeneralPageWidget extends StatelessWidget {
                 MyText(
                   size: 16,
                   fontWeight: FontWeight.w600,
-                  "${businessLocation.getDistanceFromUser().toStringAsFixed(2)} ${isMetric ? "km" : "mi"}",
+                  "${businessLocation.getDistanceFromUser().toStringAsFixed(0)} ${isMetric ? "km" : "mi"}",
                   textAlign: TextAlign.left,
                 )
               ]);
             }),
-        SizedBox(
+        const SizedBox(
           height: 10,
         ),
-        ConstrainedBox(
-          constraints:
-              BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 10),
-          child: ShaderMask(
-            shaderCallback: (Rect bounds) {
-              return const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Colors.black, Colors.black, Colors.transparent],
-                stops: [
-                  0.80,
-                  0.95,
-                  1.0
-                ], // Starts fading out near the right edge
-              ).createShader(bounds);
-            },
-            blendMode: BlendMode.dstIn,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (int tagId in businessLocation.tags) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 0),
-                      decoration: BoxDecoration(
-                        // color: AppColors.leveled,
-                        borderRadius: BorderRadius.circular(4),
+        const SubSubHeading("Tags"),
+        Container(
+            color: AppColors.barelyLeveled,
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: ConstrainedBox(
+              constraints:
+                  BoxConstraints(maxWidth: MediaQuery.of(context).size.width),
+              child: ShaderMask(
+                shaderCallback: (Rect bounds) {
+                  return const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black,
+                      Colors.black,
+                      Colors.black,
+                      Colors.black,
+                      Colors.transparent
+                    ],
+                    stops: [0, 0.05, 0.20, 0.80, 0.95, 1.0],
+                  ).createShader(bounds);
+                },
+                blendMode: BlendMode.dstIn,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 10,
                       ),
-                      child: Material(
-                          color: AppColors.leveled,
-                          borderRadius: BorderRadius.circular(10),
-                          clipBehavior: Clip.hardEdge,
-                          child: InkWell(
-                            splashColor: AppColors.secondaryLeveled,
-                            highlightColor: AppColors.secondaryLeveled,
-                            onTap: () {
-                              SearchServices.searchBarController.text =
-                                  TagServices.tagLookup[tagId]!.name;
-                              context.push('/search/initial/homepagetag');
-                            },
-                            child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 10),
-                                child: Row(children: [
-                                  Image.asset(
-                                    businessIconLookup[TagServices
-                                        .tagLookup[tagId]!.category]!,
-                                    width: 32,
-                                    height: 32,
-                                  ),
-                                  SizedBox(width: 10),
-                                  MyText(
-                                    TagServices.tagLookup[tagId]!.name,
-                                    size: 14,
-                                    color: AppColors.text,
-                                  )
-                                ])),
-                          )),
-                    ),
-                    const SizedBox(width: 0),
-                  ],
-                ],
+                      for (int tagId in businessLocation.tags) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 0),
+                          decoration: BoxDecoration(
+                            // color: AppColors.leveled,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Tooltip(
+                              message:
+                                  "Tap to Search for '${TagServices.tagLookup[tagId]!.name}'",
+                              preferBelow: true,
+                              verticalOffset: 24,
+                              child: Material(
+                                  color: AppColors.leveled,
+                                  borderRadius: BorderRadius.circular(10),
+                                  clipBehavior: Clip.hardEdge,
+                                  child: InkWell(
+                                    splashColor: AppColors.secondaryLeveled,
+                                    highlightColor: AppColors.secondaryLeveled,
+                                    onTap: () {
+                                      SearchServices.searchBarController.text =
+                                          TagServices.tagLookup[tagId]!.name;
+                                      context
+                                          .push('/search/initial/homepagetag');
+                                    },
+                                    child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 10),
+                                        child: Row(children: [
+                                          Image.asset(
+                                            businessIconLookup[TagServices
+                                                .tagLookup[tagId]!.category]!,
+                                            width: 32,
+                                            height: 32,
+                                          ),
+                                          SizedBox(width: 10),
+                                          MyText(
+                                            TagServices.tagLookup[tagId]!.name,
+                                            size: 14,
+                                            color: AppColors.text,
+                                          )
+                                        ])),
+                                  ))),
+                        ),
+                        const SizedBox(width: 0),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
+            )),
       ]),
     );
   }
@@ -555,7 +625,7 @@ class LocationPageWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 800,
+      height: 500,
       color: AppColors.background,
       child: Column(),
     );

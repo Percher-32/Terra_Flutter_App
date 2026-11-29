@@ -13,8 +13,6 @@ import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
-
-
 bool isBetween(DateTime start, DateTime end, DateTime now) {
   return now.isAfter(start) && now.isBefore(end);
 }
@@ -295,7 +293,7 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                               valueListenable: SearchServices.isMetric,
                               builder: (_, __, ___) {
                                 return BodyText(
-                                  "${(miniBusinessLocation.getDistanceFromUser()).toStringAsFixed(2)} ${SearchServices.isMetric.value ? "km" : "mi"}",
+                                  "${(miniBusinessLocation.getDistanceFromUser()).toStringAsFixed(0)} ${SearchServices.isMetric.value ? "km" : "mi"}",
                                   color: AppColors.paleText,
                                   maxlines: 1,
                                   overflow: TextOverflow.fade,
@@ -318,15 +316,14 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
                             colors: [
+                              Colors.transparent,
+                              Colors.black,
+                              Colors.black,
                               Colors.black,
                               Colors.black,
                               Colors.transparent
                             ],
-                            stops: [
-                              0.80,
-                              0.95,
-                              1.0
-                            ], // Starts fading out near the right edge
+                            stops: [0, 0.05, 0.20, 0.80, 0.95, 1.0],
                           ).createShader(bounds);
                         },
                         blendMode: BlendMode.dstIn,
