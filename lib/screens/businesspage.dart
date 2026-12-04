@@ -8,6 +8,7 @@ import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/services/tag_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/helpers/logger.dart';
+import 'package:nextfind/helpers/location.dart';
 import 'dart:math';
 import 'package:nextfind/models/business_models.dart';
 
@@ -658,7 +659,32 @@ class LocationPageWidget extends StatelessWidget {
     return Container(
       height: 500,
       color: AppColors.background,
-      child: Column(),
+      child: Column(
+        children: [
+          // Tooltip(
+          //     message: "Tap to open up a ",
+          //     preferBelow: true,
+          //     verticalOffset: 24,
+          //     child: Material(
+          //         color: AppColors.leveled,
+          //         borderRadius: BorderRadius.circular(10),
+          //         clipBehavior: Clip.hardEdge,
+          //         child: InkWell(
+          //             splashColor: AppColors.secondaryLeveled,
+          //             highlightColor: AppColors.secondaryLeveled,
+          //             onTap: () async {
+          //               await openDefaultMap(
+          //                   businessLocation.location[0],
+          //                   businessLocation.location[1],
+          //                   businessLocation.name);
+          //             },
+          //             child: Padding(
+          //               padding: const EdgeInsets.symmetric(
+          //                   horizontal: 10, vertical: 10),
+          //               child: MyText("Location"),
+          //             ))))
+        ],
+      ),
     );
   }
 }

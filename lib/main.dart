@@ -15,8 +15,7 @@ import 'package:nextfind/page_moves.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
-void main() {
-  HttpOverrides.global = MyHttpOverrides();
+void main() {  HttpOverrides.global = MyHttpOverrides();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor:
         Colors.transparent, // Makes status bar background transparent

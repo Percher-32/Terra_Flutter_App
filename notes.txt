@@ -1,5 +1,0 @@
-add recent searches
-
-add location searching
-
-add list popup in mapview
