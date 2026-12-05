@@ -1,6 +1,7 @@
-import 'package:maplibre_gl/maplibre_gl.dart';
+import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:geocoding/geocoding.dart' as geocoding;
+// import 'package:geocoding/geocoding.dart' as geocoding;
+import 'package:nextfind/helpers/logger.dart';
 import 'package:http/http.dart' as http;
 
 class LocationSuggestion {
@@ -11,7 +12,8 @@ class LocationSuggestion {
   final List<double> latLng;
 }
 
-Future<List<LatLng>?> getLocationSuggestions(String query) async {
+Future<({List<LocationSuggestion>? suggestions, http.Response response})>
+    getLocationSuggestions(String query) async {
   const randomThingy = "c3cedb1eb7154154936cba8a5b60fb0b";
   final encodedQuery = Uri.encodeComponent(query);
 
@@ -19,10 +21,27 @@ Future<List<LatLng>?> getLocationSuggestions(String query) async {
     'https://api.geoapify.com/v1/geocode/autocomplete?text=$encodedQuery&limit=5&format=json&apiKey=$randomThingy',
   );
 
-  http.get(url);
+  final response = await http.get(url);
 
-  List<geocoding.Location> locations =
-      await geocoding.locationFromAddress(query);
+  if (response.statusCode != 200) {
+    return (suggestions: null, response: response);
+  }
+
+  final jsonData = jsonDecode(response.body);
+
+  List<LocationSuggestion> suggestions = [];
+  for (Map results in jsonData["results"]) {
+    log.i(results);
+    final suggestionLocation = [
+      results["lat"] as double,
+      results["lon"] as double
+    ];
+    final suggestion = LocationSuggestion(
+        locationString: results["name"], latLng: suggestionLocation);
+
+    suggestions.add(suggestion);
+  }
+  return (suggestions: suggestions, response: response);
 }
 
 Future<void> openDefaultMap(

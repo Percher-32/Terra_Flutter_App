@@ -73,6 +73,7 @@ class _MapSearchViewState extends State<MapSearchView>
     SearchPageGlobals.runSearchTrigger.addListener(() async {
       if (!mapReady) return;
       await SearchPageGlobals.runSearchApiCall();
+      SearchPageGlobals.reloadUserPosition();
       await _updateBusinessIconPotisions();
     });
 
@@ -375,29 +376,24 @@ class _MapSearchViewState extends State<MapSearchView>
           await onBusinessMarkerTapped(
               point, coordinates, id, layerId, annotation);
         });
-      }else{
-              await SearchPageGlobals.mapController!
-          .setGeoJsonSource("business_markers_source", geoJsonData);
-      } 
+      } else {
+        await SearchPageGlobals.mapController!
+            .setGeoJsonSource("business_markers_source", geoJsonData);
+      }
     }
 
     //* Delete Old Layers
 
     if (NextfindDebugOptions.remakeMapLibreLayer) {
       try {
-        
         await SearchPageGlobals.mapController!.removeLayer("mini_icons_layer");
-      
 
-      
         await SearchPageGlobals.mapController!
             .removeLayer("unique_markers_layer");
       } catch (e) {
         // Safely catches the error if the layer is already gone
         log.i("Ignored missing layer error: $e");
       }
-          
-      
     }
 
     //* Add Layers

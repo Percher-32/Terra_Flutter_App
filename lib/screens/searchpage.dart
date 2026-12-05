@@ -1,517 +1,623 @@
-// import 'dart:ffi';
-import 'dart:ui' as ui;
-import 'dart:async';
-
+import 'package:nextfind/models/tag_models.dart';
 import 'package:flutter/material.dart';
-import 'package:nextfind/main.dart';
-import 'package:nextfind/screens/initial_searching_widget.dart';
-
-import 'package:nextfind/services/device_services.dart';
-import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/user_services.dart';
-import 'package:nextfind/services/tag_services.dart';
-import 'package:nextfind/services/search_services.dart';
-import 'package:nextfind/services/lifecycle_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
-import 'package:nextfind/helpers/logger.dart';
-import 'package:nextfind/helpers/networking.dart';
-import 'package:nextfind/widgets/business_widgets.dart';
-import 'package:nextfind/screens/list_view_widget.dart';
-import 'package:nextfind/screens/map_view_widget.dart';
+import 'package:nextfind/services/business_services.dart';
+import 'package:nextfind/services/search_services.dart';
+import 'package:nextfind/helpers/location.dart';
+import 'package:nextfind/page_moves.dart';
+import 'package:go_router/go_router.dart';
 
-class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+class FullScreenSearchWidget extends StatefulWidget {
+  const FullScreenSearchWidget({super.key, required this.tag});
+
+  final String tag;
 
   @override
-  State<SearchPage> createState() => _SearchPageState();
+  State<StatefulWidget> createState() => _FullScreenSearchWidgetState();
 }
 
-class _SearchPageState extends State<SearchPage> with RouteAware {
+class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
+  late FocusNode searchBarFocusNode;
+  late FocusNode locationInputFocusNode;
+  late ValueNotifier<bool> recheckFocusValueListenableTrigger;
+
+  @override
+  void initState() {
+    super.initState();
+    searchBarFocusNode = FocusNode();
+    locationInputFocusNode = FocusNode();
+    recheckFocusValueListenableTrigger = ValueNotifier(true);
+
+    searchBarFocusNode.addListener(() {
+      recheckFocusTrigger();
+    });
+    locationInputFocusNode.addListener(() {
+      recheckFocusTrigger();
+    });
+  }
+
+  void recheckFocusTrigger() {
+    recheckFocusValueListenableTrigger.value =
+        !recheckFocusValueListenableTrigger.value;
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    searchBarFocusNode.dispose();
+    locationInputFocusNode.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+        child: Scaffold(
+            backgroundColor: AppColors.background,
+            body: SafeArea(
+                child: Hero(
+                    tag: widget.tag,
+                    child: Material(
+                        color: Colors.transparent,
+                        child: Stack(alignment: Alignment.center, children: [
+                          Column(children: [
+                            const SizedBox(
+                              height: 30,
+                            ),
+                            SizedBox(
+                              width: MediaQuery.of(context).size.width,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: MyTextInputWidget(
+                                      selectAll: true,
+                                      leadingDistance: 0,
+                                      hint:
+                                          "type of business, business name or business specialty",
+                                      padding: const EdgeInsets.only(
+                                          left: 10, right: 10),
+                                      startIcon: IconButton(
+                                        onPressed: () {
+                                          context.pop();
+                                        },
+                                        highlightColor: AppColors.leveled,
+                                        splashColor: AppColors.leveled,
+                                        icon: Icon(
+                                          color: AppColors.text,
+                                          Icons.arrow_back,
+                                          size: 25,
+                                        ),
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                            color: AppColors.leveled, width: 3),
+                                      ),
+                                      height: 50,
+                                      fontWeight: FontWeight.w600,
+                                      focusNode: searchBarFocusNode,
+                                      hintFontWeight: FontWeight.w600,
+                                      controller:
+                                          SearchServices.searchBarController,
+                                      onSubmitted: (_) {
+                                        goToSearchPage(context);
+                                      },
+                                      size: 16,
+                                    ),
+                                  ),
+                                  IconButton(
+                                      padding: EdgeInsets.all(10),
+                                      style: IconButton.styleFrom(
+                                          backgroundColor: AppColors.leveled,
+                                          foregroundColor: AppColors
+                                              .paleText, // Sets the color of the icon itself
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10))),
+                                      onPressed: () {
+                                        SearchServices.filterDropDown(context);
+                                      },
+                                      icon: Icon(
+                                        Icons.tune,
+                                        size: 30,
+                                      )),
+                                  SizedBox(width: 10)
+                                ],
+                              ),
+                            ),
+                            const SizedBox(
+                              height: 10,
+                            ),
+                            MyTextInputWidget(
+                                selectAll: true,
+                                hint:
+                                    "enter a name of street, Postcode , geographical area",
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                                internalPadding: EdgeInsets.only(left: 10),
+                                decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                        color: AppColors.leveled, width: 3)),
+                                height: 50,
+                                focusNode: locationInputFocusNode,
+                                fontWeight: FontWeight.w600,
+                                hintFontWeight: FontWeight.w600,
+                                startIcon: const Icon(
+                                  color: AppColors.text,
+                                  Icons.location_on_sharp,
+                                  size: 25,
+                                ),
+                                controller:
+                                    SearchServices.locationTextController,
+                                onTap: () {},
+                                onSubmitted: (_) {
+                                  searchBarFocusNode.requestFocus();
+                                },
+                                size: 16),
+                            ValueListenableBuilder(
+                                valueListenable:
+                                    recheckFocusValueListenableTrigger,
+                                builder: (_, __, ___) {
+                                  if (locationInputFocusNode.hasFocus) {
+                                    return ValueListenableBuilder(
+                                        valueListenable: SearchServices
+                                            .locationTextController,
+                                        builder: (_, __, ___) {
+                                          return FutureBuilder(
+                                              future: getLocationSuggestions(
+                                                  SearchServices
+                                                      .locationTextController
+                                                      .text),
+                                              builder: (context, snapshot) {
+                                                if (snapshot.hasData) {
+                                                  final suggestionResponse =
+                                                      snapshot.data!;
+
+                                                  if (suggestionResponse
+                                                          .suggestions ==
+                                                      null) {
+                                                    // showErrorMessage(
+                                                    //     context,
+                                                    //     suggestionResponse
+                                                    //         .response.body);
+
+                                                    return SizedBox();
+                                                  }
+
+                                                  final List<LocationSuggestion>
+                                                      suggestions =
+                                                      suggestionResponse
+                                                          .suggestions!;
+
+                                                  return Expanded(
+                                                      child: ListView.separated(
+                                                    separatorBuilder: (_, __) {
+                                                      return const Divider(
+                                                        color:
+                                                            AppColors.leveled,
+                                                        height: 2,
+                                                        thickness: 1,
+                                                      );
+                                                    },
+                                                    itemBuilder:
+                                                        (BuildContext context,
+                                                            int index) {
+                                                      final suggestion =
+                                                          suggestions[index];
+                                                      return ListTile(
+                                                          title: MyText(
+                                                            suggestion
+                                                                .locationString,
+                                                            size: 15,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                          textColor:
+                                                              AppColors.text,
+                                                          leading: const Icon(
+                                                            Icons.location_on,
+                                                            size: 30,
+                                                          ),
+                                                          onTap: () {
+                                                            SearchServices
+                                                                    .locationTextController
+                                                                    .text =
+                                                                suggestion
+                                                                    .locationString;
+                                                            UserService
+                                                                    .userLocation =
+                                                                suggestion
+                                                                    .latLng;
+
+                                                            searchBarFocusNode
+                                                                .requestFocus();
+                                                            setState(() {});
+                                                          });
+                                                    },
+                                                    // shrinkWrap: true,
+                                                    scrollDirection:
+                                                        Axis.vertical,
+                                                    itemCount:
+                                                        suggestions.length,
+                                                  ));
+                                                } else if (snapshot.hasError) {
+                                                  final String error =
+                                                      snapshot.error.toString();
+                                                  error;
+                                                  error;
+                                                  // showErrorMessage(
+                                                  //     context,
+                                                  //     snapshot.error
+                                                  //         .toString());
+                                                  return SizedBox();
+                                                } else {
+                                                  return CircularProgressIndicator(
+                                                    color: AppColors.text,
+                                                  );
+                                                }
+                                              });
+                                        });
+                                  } else {
+                                    return FutureBuilder(
+                                        future: SearchServices
+                                            .getIndexableSearchData(),
+                                        builder: (context, snapshot) {
+                                          if (snapshot.hasData) {
+                                            return ValueListenableBuilder(
+                                                valueListenable: SearchServices
+                                                    .searchBarController,
+                                                builder: (_, __, ___) {
+                                                  final List rankedItems =
+                                                      SearchServices
+                                                          .rankBusinessNamesAndTags(
+                                                              SearchServices
+                                                                  .searchBarController
+                                                                  .text);
+                                                  return Expanded(
+                                                      child: ListView.separated(
+                                                    separatorBuilder: (_, __) {
+                                                      return const Divider(
+                                                        color:
+                                                            AppColors.leveled,
+                                                        height: 2,
+                                                        thickness: 1,
+                                                      );
+                                                    },
+                                                    itemBuilder:
+                                                        (BuildContext context,
+                                                            int index) {
+                                                      final searchItem =
+                                                          rankedItems[index];
+                                                      return searchItem
+                                                                  .runtimeType ==
+                                                              Tag
+                                                          ? ListTile(
+                                                              title: MyText(
+                                                                searchItem.name,
+                                                                size: 15,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
+                                                              textColor:
+                                                                  AppColors
+                                                                      .text,
+                                                              leading:
+                                                                  Image.asset(
+                                                                businessIconLookup[
+                                                                    searchItem
+                                                                        .category]!,
+                                                                width: 45,
+                                                                height: 45,
+                                                              ),
+                                                              onTap: () {
+                                                                if (SearchServices
+                                                                        .searchBarController
+                                                                        .text ==
+                                                                    searchItem
+                                                                        .name) {
+                                                                  context.go(
+                                                                      "/search/map");
+                                                                  goToSearchPage(
+                                                                      context);
+                                                                }
+                                                                SearchServices
+                                                                        .searchBarController
+                                                                        .text =
+                                                                    searchItem
+                                                                        .name;
+                                                                // setState(() {});
+                                                              })
+                                                          : ListTile(
+                                                              title: MyText(
+                                                                "${searchItem.name} ${searchItem.address["road"] ?? searchItem.address["locality"] ?? searchItem.address["postcode"]}",
+                                                                size: 15,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
+                                                              textColor:
+                                                                  AppColors
+                                                                      .text,
+                                                              leading: BaseImage(
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              10),
+                                                                  width: 45,
+                                                                  height: 45,
+                                                                  url: searchItem
+                                                                          .thumbnailPath ??
+                                                                      "No Url"),
+                                                              onTap: () {
+                                                                context.push(
+                                                                    "/business-location/${searchItem.locationId}");
+                                                                // setState(() {});
+                                                              });
+                                                    },
+                                                    // shrinkWrap: true,
+                                                    scrollDirection:
+                                                        Axis.vertical,
+                                                    itemCount:
+                                                        rankedItems.length,
+                                                  ));
+                                                });
+                                          } else if (snapshot.hasError) {
+                                            showErrorMessage(context,
+                                                snapshot.error.toString());
+                                            return SizedBox();
+                                          } else {
+                                            return CircularProgressIndicator(
+                                              color: AppColors.text,
+                                            );
+                                          }
+                                        });
+                                  }
+                                }),
+                          ]),
+                          Positioned(
+                              bottom: 10,
+                              left: MediaQuery.of(context).size.width / 8,
+                              child: Material(
+                                  color: AppColors.secondaryLeveled,
+                                  borderRadius: BorderRadius.circular(10),
+                                  clipBehavior: Clip.hardEdge,
+                                  child: InkWell(
+                                    splashColor: AppColors.primary,
+                                    highlightColor: AppColors.primary,
+                                    onTap: () {
+                                      goToSearchPage(context);
+                                    },
+                                    child: const SizedBox(
+                                        width: 300,
+                                        height: 50,
+                                        child: Center(
+                                            child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                              MyText(
+                                                "Go To Map",
+                                                size: 20,
+                                                color: AppColors.paleText,
+                                              ),
+                                              SizedBox(width: 10),
+                                              Icon(
+                                                Icons.map_rounded,
+                                                size: 30,
+                                                color: AppColors.paleText,
+                                              )
+                                            ]))),
+                                  )))
+                        ]))))));
+  }
+}
+
+class CategoryDropDown extends StatefulWidget {
+  const CategoryDropDown({super.key});
+
+  @override
+  State<CategoryDropDown> createState() => CategoryDropDownState();
+}
+
+class CategoryDropDownState extends State<CategoryDropDown> {
+  Map<dynamic, Widget> widgetIcon = {};
+  Map<dynamic, Widget> widgetIconSelected = {};
+  List<Widget> gridItems = [];
+  @override
+  void initState() {
+    super.initState();
+
+    for (int? itemCategoryIndex in businessIconLookup.keys) {
+      if (itemCategoryIndex != null) {
+        Widget widget = Image.asset(
+          businessIconLookup[itemCategoryIndex]!,
+          width: 32,
+          height: 32,
+        );
+
+        Widget widgetAlt = Image.asset(
+          businessIconLookupAlt[itemCategoryIndex]!,
+          width: 32,
+          height: 32,
+        );
+
+        widgetIcon[itemCategoryIndex] = widget;
+        widgetIconSelected[itemCategoryIndex] = widgetAlt;
+      }
+
+      final itemValue = businessTypeLookup[itemCategoryIndex];
+
+      final bool isChosen =
+          SearchServices.categoryIndex.value == itemCategoryIndex;
+
+      Widget itemWidget = const SizedBox();
+      if (itemCategoryIndex != null) {
+        if (isChosen) {
+          itemWidget = widgetIcon[itemCategoryIndex]!;
+        } else {
+          itemWidget = widgetIconSelected[itemCategoryIndex]!;
+        }
+      }
+
+      final gridWidget = SizedBox(
+        width: 300,
+        height: 60,
+        child: ElevatedButton(
+          onPressed: () {
+            SearchServices.categoryIndex.value = itemCategoryIndex;
+            Navigator.pop(context);
+          },
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 0),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            backgroundColor:
+                isChosen ? AppColors.primary : AppColors.background,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              itemWidget,
+              MyText(
+                itemValue.toString(),
+                color: isChosen ? AppColors.background : AppColors.text,
+                textAlign: TextAlign.center,
+                size: 13,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      gridItems.add(gridWidget);
+    }
+  }
+
+  void showOptionPicker() {
+    List<Widget> gridItems = [];
+
+    for (int? itemCategoryIndex in businessTypeLookup.keys) {
+      final itemValue = businessTypeLookup[itemCategoryIndex];
+
+      final bool isChosen =
+          SearchServices.categoryIndex.value == itemCategoryIndex;
+
+      Widget itemWidget = const SizedBox();
+      if (itemCategoryIndex != null) {
+        if (isChosen) {
+          itemWidget = widgetIcon[itemCategoryIndex]!;
+        } else {
+          itemWidget = widgetIconSelected[itemCategoryIndex]!;
+        }
+      }
+
+      final gridWidget = SizedBox(
+        width: 300,
+        height: 60,
+        child: ElevatedButton(
+          onPressed: () {
+            SearchServices.categoryIndex.value = itemCategoryIndex;
+            Navigator.pop(context);
+          },
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 0),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            backgroundColor:
+                isChosen ? AppColors.primary : AppColors.secondaryLeveled,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              itemWidget,
+              MyText(
+                itemValue.toString(),
+                color: isChosen ? AppColors.text : AppColors.secondaryText,
+                fontWeight: isChosen ? FontWeight.w700 : FontWeight.w600,
+                textAlign: TextAlign.center,
+                size: 12,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      gridItems.add(gridWidget);
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return Dialog(
+            insetPadding: const EdgeInsets.all(10),
+            backgroundColor: AppColors.leveled,
+            child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox(height: 16),
+                  const MyText(
+                    "Choose a category",
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                      height: 500,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const itemWidth = 110.0;
+
+                          final columns =
+                              (constraints.maxWidth / itemWidth).floor();
+
+                          return GridView.count(
+                            padding: const EdgeInsets.all(10),
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            crossAxisCount: columns,
+                            children: gridItems,
+                          );
+                        },
+                      )),
+                ])));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
-        valueListenable: SearchPageGlobals.mapMode,
-        builder: (_, mapMode, ___) {
-          return PopScope(
-              canPop: SearchPageGlobals.mapMode.value !=
-                  MainSearchPageMode.thumbnail,
-              onPopInvokedWithResult: (didPop, result) {
-                if (SearchPageGlobals.mapMode.value ==
-                    MainSearchPageMode.thumbnail) {
-                  SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
-                  return;
-                }
-              },
-              child: Scaffold(
-                  appBar: PreferredSize(
-                    preferredSize: const ui.Size.fromHeight(120),
-                    child: ValueListenableBuilder<MainSearchPageMode>(
-                      valueListenable: SearchPageGlobals.mapMode,
-                      builder: (_, choosing, __) {
-                        if (choosing != MainSearchPageMode.list) {
-                          return const SizedBox();
-                        }
-                        return Column(
-                          children: [
-                            // SearchServices.createSearchBar(context),
-                            Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                                child: TagServices.showChosenTagWidget(context,
-                                    leveled: true))
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  body: Stack(children: [
-                    const Positioned(child: SearchPageBody()),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 120,
-                      child: ValueListenableBuilder<MainSearchPageMode>(
-                        valueListenable: SearchPageGlobals.mapMode,
-                        builder: (_, choosing, __) {
-                          if ([
-                            MainSearchPageMode.choosing,
-                            MainSearchPageMode.list,
-                            // MainSearchPageMode.thumbnail,
-                          ].contains(choosing)) {
-                            return const SizedBox(); // hide search bar
-                          }
-                          return Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              child: TagServices.showChosenTagWidget(context,
-                                  leveled: true));
-                        },
-                      ),
-                    ),
-                    Positioned(
-                      child: ValueListenableBuilder<MainSearchPageMode>(
-                        valueListenable: SearchPageGlobals.mapMode,
-                        builder: (_, choosing, __) {
-                          if ([
-                            MainSearchPageMode.choosing,
-                            MainSearchPageMode.list
-                          ].contains(choosing)) {
-                            return const SizedBox(); // hide search bar
-                          }
-                          return SizedBox();
-                          // return SearchServices.createSearchBar(context);
-                        },
-                      ),
-                    ),
-                  ])));
-        });
-  }
-}
-
-class SearchPageBody extends StatelessWidget {
-  const SearchPageBody({super.key});
-
-  void locationButtonPressed(context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true, // allows full height
-      backgroundColor: Colors.transparent, // optional
-      builder: (sheetContext) {
-        return Container(
-            decoration: const BoxDecoration(
-                borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(40),
-                    topRight: Radius.circular(40)),
-                color: AppColors.text),
-            height: 250,
-            child: Center(
-                child: SizedBox(
-              child: Column(
-                spacing: 30,
-                mainAxisAlignment: MainAxisAlignment.center,
+        valueListenable: SearchServices.categoryIndex,
+        builder: (_, index, __) {
+          return MyButton(
+            width: 300,
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+                // crossAxisAlignment: CrossAxisAlignment.center,
+                // mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  MyButton(
-                    width: 300,
-                    height: 60,
-                    onPressed: () async {
-                      SearchPageGlobals.isLoading.value = true;
-                      await DeviceServices.getDeviceLocation();
-
-                      SearchPageGlobals.reloadUserPosition();
-
-                      SearchPageGlobals.changeMapLocation(
-                          UserService.userLocation);
-
-                      SearchPageGlobals.isLoading.value = false;
-                      if (!sheetContext.mounted) return;
-                      Navigator.pop(sheetContext);
-                    },
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 18, horizontal: 10),
-                    child: const MyText(
-                      "Use My Location",
-                      color: AppColors.text,
-                    ),
+                  SizedBox(
+                      width: 200,
+                      child: LabelText(
+                        businessTypeLookup[SearchServices.categoryIndex.value]
+                            .toString(),
+                        textAlign: TextAlign.left,
+                        color: AppColors.text,
+                      )),
+                  const SizedBox(width: 25),
+                  const Icon(
+                    Icons.arrow_drop_down_rounded,
+                    size: 50,
+                    color: Colors.white,
                   ),
-                  MyButton(
-                    width: 300,
-                    height: 60,
-                    onPressed: () {
-                      SearchPageGlobals.mapMode.value =
-                          MainSearchPageMode.choosing;
-
-                      Navigator.pop(sheetContext);
-                    },
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 18, horizontal: 10),
-                    child: const MyText(
-                      "Choose Location",
-                      color: AppColors.text,
-                    ),
-                  ),
-                ],
-              ),
-            )));
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<MainSearchPageMode>(
-      valueListenable: SearchPageGlobals.mapMode,
-      builder: (_, mapMode, ___) {
-        // if (mapMode == MainSearchPageMode.initial) {
-        //   return const InitialSearchingWidget();
-        // }
-
-        Widget mainSearchPageWidget = const SizedBox();
-
-        if (!SearchPageGlobals.hasWifi) {
-          mainSearchPageWidget = const Center(child: Heading("No Internet"));
-        }
-
-        // if (!SearchPageGlobals.isLoading.value) {
-        if (mapMode != MainSearchPageMode.list) {
-          mainSearchPageWidget = const MapSearchView();
-        } else if (mapMode == MainSearchPageMode.list) {
-          mainSearchPageWidget = const ListSearchView();
-        }
-        // }
-
-        final changeLocationButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () {
-              locationButtonPressed(context);
+                ]),
+            onPressed: () {
+              showOptionPicker();
             },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.location_on,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final anchorMapPositionButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () {
-              SearchPageGlobals.changeMapLocation(UserService.userLocation);
-            },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.location_searching,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final goToListViewButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () {
-              SearchPageGlobals.mapMode.value = MainSearchPageMode.list;
-            },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.list,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final mapSearchButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () {
-              SearchPageGlobals.reloadMap();
-            },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.search,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final listSearchButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () async {
-              await SearchPageGlobals.runSearchApiCall();
-            },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.search,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-          // ),
-        );
-
-        final goToMapViewButton = Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            splashColor: const Color.fromARGB(111, 252, 178, 74),
-            onTap: () {
-              SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
-            },
-            child: Ink(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.map_outlined,
-                  size: 35,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final locationButtonDialogue = Center(
-            child: Container(
-                width: MediaQuery.of(context).size.width - 20,
-                height: 80,
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: AppColors.primary),
-                child: const Center(
-                    child: MyText(
-                  "Tap anywhere on the map to choose a location",
-                  size: 20,
-                  color: AppColors.text,
-                  textAlign: TextAlign.center,
-                ))));
-
-        final choosingLocationBackButton = Center(
-            child: MyButton(
-          width: 300,
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8.0),
-          child: const MyText(
-            "Back",
-            color: AppColors.text,
-          ),
-          onPressed: () {
-            // SearchPageGlobals.mapReady = false;
-            SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
-          },
-        ));
-
-        return Stack(
-          alignment: AlignmentGeometry.center,
-          children: [
-            //Map OR List
-            mainSearchPageWidget,
-
-            //Loading Bar
-            ValueListenableBuilder<bool>(
-              valueListenable: SearchPageGlobals.isLoading,
-              builder: (_, choosing, __) {
-                if ([MainSearchPageMode.thumbnail, MainSearchPageMode.list]
-                        .contains(SearchPageGlobals.mapMode.value) ||
-                    !choosing) {
-                  return const SizedBox();
-                }
-
-                return const Center(
-                    child: SizedBox(
-                  width: 200,
-                  height: 200,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 14,
-                    color: AppColors.text,
-                  ),
-                ));
-              },
-            ),
-
-            //* MAP VIW WIDGETS
-            //Location Button [MAP VIEW]
-            Positioned(
-              bottom: 60,
-              right: 10 + 70,
-              child: mapMode == MainSearchPageMode.map
-                  ? changeLocationButton
-                  : const SizedBox(),
-            ),
-
-            //Anchor Position [MAP VIEW]
-            Positioned(
-              bottom: 60,
-              right: 80 + 70,
-              child: mapMode == MainSearchPageMode.map
-                  ? anchorMapPositionButton
-                  : const SizedBox(),
-            ),
-
-            //Go to list View [MAP VIEW]
-            Positioned(
-              bottom: 60,
-              right: 10,
-              child: mapMode == MainSearchPageMode.map
-                  ? goToListViewButton
-                  : const SizedBox(),
-            ),
-
-            //Search Button [MAP VIEW]
-            Positioned(
-              bottom: 60,
-              left: 10,
-              child: mapMode == MainSearchPageMode.map
-                  ? mapSearchButton
-                  : const SizedBox(),
-            ),
-
-            //* List View Widgets
-
-            //Search Button [LIST]
-            Positioned(
-              bottom: 10,
-              left: 10,
-              child: mapMode == MainSearchPageMode.list
-                  ? listSearchButton
-                  : const SizedBox(),
-            ),
-
-            //Go to Map [LIST]
-            Positioned(
-              bottom: 60 - 50,
-              right: 10,
-              child: mapMode == MainSearchPageMode.list
-                  ? goToMapViewButton
-                  : const SizedBox(),
-            ),
-
-            //* Choosing View Widgets
-            // Tap anywhere on the map to choose a location [Choosing VIEW]
-            Positioned(
-              top: 60,
-              left: 10,
-              child: mapMode == MainSearchPageMode.choosing
-                  ? locationButtonDialogue
-                  : const SizedBox(),
-            ),
-
-            //* Back Button [Choosing VIEW]
-            Positioned(
-              bottom: 10,
-              left: MediaQuery.of(context).size.width / 8,
-              child: mapMode == MainSearchPageMode.choosing
-                  ? choosingLocationBackButton
-                  : const SizedBox(),
-            ),
-
-            ValueListenableBuilder<MainSearchPageMode>(
-              valueListenable: SearchPageGlobals.mapMode,
-              builder: (_, choosing, __) {
-                if (choosing != MainSearchPageMode.thumbnail) {
-                  return const SizedBox();
-                }
-                if (SearchPageGlobals.chosenBusinessLocation == null) {
-                  return const SizedBox();
-                }
-
-                return Positioned(
-                  bottom: 60,
-                  // left: 20,
-                  child: BusinessLocationThumbnail(
-                      locationId:
-                          SearchPageGlobals.chosenBusinessLocation!.locationId),
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
+          );
+        });
   }
 }

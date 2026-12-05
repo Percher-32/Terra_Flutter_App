@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/screens/homepage.dart';
 import 'package:nextfind/screens/searchpage.dart';
@@ -33,8 +34,11 @@ void showErrorMessage(BuildContext context, dynamic message) {
 }
 
 void goToSearchPage(BuildContext context) {
-  context.go("/search/map");
+  SearchPageGlobals.reloadUserPosition();
   SearchPageGlobals.reloadMap();
+  context.go("/search/map");
+  SearchPageGlobals.changeMapLocation(UserService.userLocation,
+      duration: Duration(seconds: 2));
 }
 
 // Global route observer to track page visibility

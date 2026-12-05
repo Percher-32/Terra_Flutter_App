@@ -25,61 +25,6 @@ class AppColors {
   static const primary = Color.fromARGB(255, 55, 98, 0);
   static const secondary = Color.fromARGB(255, 101, 44, 145);
 }
-
-class MyInputField extends StatelessWidget {
-  const MyInputField(
-      {super.key,
-      this.hint = "",
-      this.textColor = AppColors.text,
-      this.backgroundColor = AppColors.primary,
-      this.size = 30.0,
-      this.controller,
-      this.onSubmitted,
-      this.padding = const EdgeInsets.all(10),
-      this.borderRadius});
-
-  final Color textColor;
-  final Color backgroundColor;
-  final double size;
-  final String hint;
-  final TextEditingController? controller;
-  final void Function(String value)? onSubmitted;
-  final EdgeInsets padding;
-  final BorderRadius? borderRadius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: padding,
-          child: ClipRRect(
-            borderRadius: borderRadius ?? BorderRadius.circular(20),
-            child: Container(
-              color: backgroundColor,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 15,
-                  ),
-                  Expanded(
-                    child: HeaderInput(
-                      hint: hint,
-                      controller: controller,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class MyButton extends StatelessWidget {
   const MyButton(
       {super.key,
@@ -119,6 +64,64 @@ class MyButton extends StatelessWidget {
   }
 }
 
+
+class MyInputField extends StatelessWidget {
+  const MyInputField(
+      {super.key,
+      this.hint = "",
+      this.textColor = AppColors.text,
+      this.backgroundColor = AppColors.primary,
+      this.size = 30.0,
+      this.controller,
+      this.onSubmitted,
+      this.selectAll = false,
+      this.padding = const EdgeInsets.all(10),
+      this.borderRadius});
+
+  final Color textColor;
+  final Color backgroundColor;
+  final bool selectAll;
+  final double size;
+  final String hint;
+  final TextEditingController? controller;
+  final void Function(String value)? onSubmitted;
+  final EdgeInsets padding;
+  final BorderRadius? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: padding,
+          child: ClipRRect(
+            borderRadius: borderRadius ?? BorderRadius.circular(20),
+            child: Container(
+              color: backgroundColor,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 15,
+                  ),
+                  Expanded(
+                    child: HeaderInput(
+                      hint: hint,
+                      controller: controller,
+                      color: textColor,
+                      
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class MyTextInputWidget extends StatelessWidget {
   const MyTextInputWidget(
       {super.key,
@@ -140,6 +143,7 @@ class MyTextInputWidget extends StatelessWidget {
       this.padding = const EdgeInsets.only(left: 0, right: 0),
       this.internalPadding = const EdgeInsets.only(left: 0, right: 0),
       this.leadingDistance = 10,
+      this.selectAll = false,
       this.onTap});
 
   final Color color;
@@ -157,11 +161,11 @@ class MyTextInputWidget extends StatelessWidget {
   final void Function()? onTap;
   final EdgeInsets padding;
   final EdgeInsets internalPadding;
+  final bool selectAll;
   final double leadingDistance;
 
   @override
   Widget build(BuildContext context) {
-
     return Container(
         color: AppColors.background,
         child: Padding(
@@ -187,6 +191,7 @@ class MyTextInputWidget extends StatelessWidget {
                           size: size,
                           autofocus: autofocus,
                           fontWeight: fontWeight,
+                          selectAll : selectAll,
                           focusNode: focusNode,
                           hintFontWeight: hintFontWeight,
                           controller: controller,
@@ -220,6 +225,7 @@ class HeaderInput extends StatefulWidget {
       this.size = 18.0,
       this.controller,
       this.autofocus = false,
+      this.selectAll = false,
       this.fontWeight = FontWeight.w800,
       this.hintFontWeight = FontWeight.w800,
       this.onSubmitted,
@@ -230,6 +236,7 @@ class HeaderInput extends StatefulWidget {
   final double size;
   final String hint;
   final bool autofocus;
+  final bool selectAll;
   final bool locked;
   final FontWeight fontWeight;
   final FocusNode? focusNode;
@@ -249,6 +256,12 @@ class HeaderInputState extends State<HeaderInput> {
 
     if (widget.focusNode != null) {
       widget.focusNode!.addListener(() {
+        if (widget.focusNode!.hasFocus) {
+          widget.controller?.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: widget.controller!.text.length,
+          );
+        }
         if (widget.onTap != null) {
           widget.onTap!();
         }
