@@ -6,7 +6,7 @@ import 'package:nextfind/services/user_services.dart';
 import 'dart:io' show Platform;
 
 class DeviceServices {
-  static Future<List> getDeviceLocation() async {
+  static Future<List<double>?> getDeviceLocation() async {
     bool serviceEnabled;
     LocationPermission permission;
 
@@ -14,7 +14,8 @@ class DeviceServices {
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       log.e('Location services are disabled.');
-      return Future.error('Location services are disabled.');
+      // return Future.error('Location services are disabled.');
+      return null;
     }
 
     // Check permission
@@ -23,13 +24,15 @@ class DeviceServices {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
         log.e('Location permission denied.');
-        return Future.error('Location permission denied.');
+        // return Future.error('Location permission denied.');
+        return null;
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
       log.e('Location permission permanently denied.');
-      return Future.error('Location permission permanently denied.');
+      // return Future.error('Location permission permanently denied.');
+      return null;
     }
 
     // Get the actual location

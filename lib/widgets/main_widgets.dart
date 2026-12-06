@@ -9,22 +9,24 @@ import 'package:nextfind/widgets/text_widgets.dart';
 export 'package:nextfind/widgets/text_widgets.dart';
 
 class AppColors {
-  static const background = Color.fromARGB(255, 0, 15, 4);
-  static const leveled = Color.fromARGB(255, 25, 44, 0);
-  static const barelyLeveled = Color.fromARGB(255, 0, 41 - 20, 11 - 5);
+  static const background = Color(0xFF000F04);
+  static const leveled = Color(0xFF192C00);
+  static const barelyLeveled = Color(0xFF001506);
+  static const redHighlight = Color(0xFFFF5252);
 
-  static const secondaryLeveled = Color.fromARGB(255, 37, 65, 0);
+  static const secondaryLeveled = Color(0xFF254100);
   // fromARGB(255, 255, 255, 255);
 
-  static const text = Color.fromARGB(255, 255, 255, 255);
-  static const paleText = Color.fromARGB(255, 208, 230, 149);
-  static const deselected = Color.fromARGB(255, 199, 225, 129);
-  static const secondaryText = Color.fromARGB(255, 163, 222, 0);
-  static const highlightText = Color.fromARGB(255, 187, 255, 0);
+  static const text = Color(0xFFFFFFFF);
+  static const paleText = Color(0xFFD0E695);
+  static const deselected = Color(0xFFC7E181);
+  static const secondaryText = Color(0xFFA3DE00);
+  static const highlightText = Color(0xFFBBFF00);
 
-  static const primary = Color.fromARGB(255, 55, 98, 0);
-  static const secondary = Color.fromARGB(255, 101, 44, 145);
+  static const primary = Color(0xFF376200);
+  static const secondary = Color(0xFF652C91);
 }
+
 class MyButton extends StatelessWidget {
   const MyButton(
       {super.key,
@@ -63,7 +65,6 @@ class MyButton extends StatelessWidget {
     );
   }
 }
-
 
 class MyInputField extends StatelessWidget {
   const MyInputField(
@@ -109,7 +110,6 @@ class MyInputField extends StatelessWidget {
                       hint: hint,
                       controller: controller,
                       color: textColor,
-                      
                     ),
                   ),
                 ],
@@ -191,7 +191,7 @@ class MyTextInputWidget extends StatelessWidget {
                           size: size,
                           autofocus: autofocus,
                           fontWeight: fontWeight,
-                          selectAll : selectAll,
+                          selectAll: selectAll,
                           focusNode: focusNode,
                           hintFontWeight: hintFontWeight,
                           controller: controller,

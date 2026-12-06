@@ -48,11 +48,16 @@ class MapSearchView extends StatefulWidget {
 class _MapSearchViewState extends State<MapSearchView>
     with SingleTickerProviderStateMixin {
   late bool _lockCamera;
+  late ValueNotifier<bool> cameraIsAtUserLocation;
   late bool initComplete;
 
   late bool userSourceAdded;
 
   late bool sourceAddedAlready;
+
+  late final DraggableScrollableController sheetController;
+
+  late bool userIconZoomedIn;
 
   late bool mapReady;
 
@@ -64,7 +69,10 @@ class _MapSearchViewState extends State<MapSearchView>
     mapReady = false;
     sourceAddedAlready = false;
     userSourceAdded = false;
+    userIconZoomedIn = false;
     _lockCamera = false;
+    cameraIsAtUserLocation = ValueNotifier(false);
+    sheetController = DraggableScrollableController();
 
     super.initState();
 
@@ -176,6 +184,7 @@ class _MapSearchViewState extends State<MapSearchView>
   @override
   void dispose() {
     mapReady = false;
+    sheetController.dispose();
     super.dispose();
   }
 
@@ -498,6 +507,9 @@ class _MapSearchViewState extends State<MapSearchView>
 
     fullScreenHeight ??= View.of(context).physicalSize.height /
         View.of(context).devicePixelRatio;
+    final double screenHeight = MediaQuery.of(context).size.height;
+    const double targetPixels = 80.0;
+    final double exactFraction = targetPixels / screenHeight;
 
     return Stack(alignment: AlignmentGeometry.center, children: [
       Positioned.fill(
@@ -518,10 +530,21 @@ class _MapSearchViewState extends State<MapSearchView>
           zoom: 16,
         ),
         trackCameraPosition: true,
+        compassEnabled: true,
+        compassViewPosition: map_gl.CompassViewPosition.topRight,
+        // Uses a Point(x, y) for margins instead of EdgeInsets
+        compassViewMargins: Point(16.0, 100.0),
+
         scrollGesturesEnabled: !_lockCamera,
         zoomGesturesEnabled: !_lockCamera,
         rotateGesturesEnabled: !_lockCamera,
         tiltGesturesEnabled: !_lockCamera,
+        onCameraMoveStarted: (reason) {
+          if (reason == map_gl.CameraMoveReason.gesture) {
+            cameraIsAtUserLocation.value = false;
+            userIconZoomedIn = false;
+          }
+        },
         onMapCreated: (controller) async {
           mapReady = false;
           SearchPageGlobals.mapController = controller;
@@ -547,33 +570,76 @@ class _MapSearchViewState extends State<MapSearchView>
             SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
           }
         },
-        compassEnabled: false,
+        // compassEnabled: false,
       )),
       Positioned(
-        top: 50,
-        child: SizedBox(
-            width: MediaQuery.of(context).size.width,
-            child: const MySearchBar(tag: "mapviewtag")),
-      ),
-      ValueListenableBuilder<MainSearchPageMode>(
-        valueListenable: SearchPageGlobals.mapMode,
-        builder: (_, choosing, __) {
-          if (choosing != MainSearchPageMode.thumbnail) {
-            return const SizedBox();
-          }
-          if (SearchPageGlobals.chosenBusinessLocation == null) {
-            return const SizedBox();
-          }
+          bottom: 80,
+          right: 10,
+          child: ValueListenableBuilder(
+              valueListenable: cameraIsAtUserLocation,
+              builder: (_, __, ___) {
+                IconData icon = Icons.location_searching_rounded;
+                if (cameraIsAtUserLocation.value) {
+                  icon = Icons.my_location_rounded;
+                }
+                return IconButton(
+                  icon: Icon(icon, size: 35),
+                  color: AppColors.text,
+                  highlightColor: AppColors.leveled,
+                  splashColor: AppColors.leveled,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: EdgeInsets.all(10),
 
-          return Positioned(
-            bottom: 60,
-            // left: 20,
-            child: BusinessLocationThumbnail(
-                locationId:
-                    SearchPageGlobals.chosenBusinessLocation!.locationId),
-          );
-        },
-      ),
+                    foregroundColor:
+                        AppColors.text, // Sets the color of the icon itself
+                  ),
+                  onPressed: () {
+                    if (cameraIsAtUserLocation.value) {
+                      if (userIconZoomedIn) {
+                        userIconZoomedIn = false;
+                        SearchPageGlobals.changeMapLocation(
+                            UserService.userLocation,
+                            duration: Duration(seconds: 1),
+                            zoom: 11);
+                      } else {
+                        userIconZoomedIn = true;
+                        SearchPageGlobals.changeMapLocation(
+                            UserService.userLocation,
+                            duration: Duration(seconds: 1),
+                            zoom: 15);
+                      }
+                    } else {
+                      userIconZoomedIn = false;
+                      cameraIsAtUserLocation.value = true;
+                      SearchPageGlobals.changeMapLocation(
+                          UserService.userLocation,
+                          duration: Duration(seconds: 1),
+                          zoom: 11);
+                    }
+                  },
+                );
+              })),
+      // ValueListenableBuilder<MainSearchPageMode>(
+      //   valueListenable: SearchPageGlobals.mapMode,
+      //   builder: (_, choosing, __) {
+      //     if (choosing != MainSearchPageMode.thumbnail) {
+      //       return const SizedBox();
+      //     }
+      //     if (SearchPageGlobals.chosenBusinessLocation == null) {
+      //       return const SizedBox();
+      //     }
+
+      //     return Positioned(
+      //       bottom: 60,
+      //       // left: 20,
+      //       child: BusinessLocationThumbnail(
+      //           locationId:
+      //               SearchPageGlobals.chosenBusinessLocation!.locationId),
+      //     );
+      //   },
+      // ),
+
       ValueListenableBuilder<bool>(
         valueListenable: SearchPageGlobals.isLoading,
         builder: (_, choosing, __) {
@@ -593,6 +659,114 @@ class _MapSearchViewState extends State<MapSearchView>
             ),
           ));
         },
+      ),
+      DraggableScrollableSheet(
+        initialChildSize: exactFraction, // Starts taking up 30% of the screen
+        minChildSize: exactFraction,
+        maxChildSize: 1, // Expands up to 80%
+        snap: true,
+        controller: sheetController,
+        snapSizes: [exactFraction, 0.5, 1],
+        shouldCloseOnMinExtent: false,
+        builder: (BuildContext context, ScrollController scrollController) {
+          return ValueListenableBuilder(
+              valueListenable: SearchPageGlobals.miniBusinessLocations,
+              builder: (_, __, ___) {
+                return Container(
+                  decoration: const BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  // A standard vertical scrolling list
+                  child: ListView.separated(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    controller:
+                        scrollController, // This makes the sheet draggable!
+                    itemCount:
+                        SearchPageGlobals.miniBusinessLocations.value.length +
+                            2,
+                    separatorBuilder: (context, index) {
+                      return SizedBox(
+                        height: index == 0
+                            ? 0
+                            : index == 1
+                                ? 10
+                                : 40,
+                      );
+                    },
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Center(
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 12.0),
+                            width: 48.0,
+                            height: 5.0,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[400],
+                              borderRadius: BorderRadius.circular(2.5),
+                            ),
+                          ),
+                        );
+                      }
+                      if (index == 1) {
+                        return ListenableBuilder(
+                          listenable: sheetController,
+                          builder: (BuildContext context, __) {
+                            final double fadeValue =
+                                ((sheetController.size - 0.1) * 3)
+                                    .clamp(0, 1)
+                                    .toDouble();
+                            return GestureDetector(
+                                onTap: () async {
+                                  if (fadeValue < 0.5) {
+                                    await sheetController.animateTo(1,
+                                        duration: Duration(milliseconds: 100),
+                                        curve: Curves.easeOut);
+                                  }
+                                },
+                                child: Container(
+                                    height: 60,
+                                    child: Stack(
+                                        alignment: AlignmentGeometry.topCenter,
+                                        children: [
+                                          Opacity(
+                                              opacity: fadeValue,
+                                              child: MyText(
+                                                "Rankings",
+                                                size: 17,
+                                                textAlign: TextAlign.center,
+                                                fontWeight: FontWeight.w800,
+                                              )),
+                                          Opacity(
+                                              opacity: 1 - fadeValue,
+                                              child: MyText(
+                                                "Tap to Open Up List View",
+                                                size: 20,
+                                                textAlign: TextAlign.center,
+                                                fontWeight: FontWeight.w800,
+                                              )),
+                                        ])));
+                          },
+                        );
+                      }
+                      MiniBusinessLocation minibusinessLocation =
+                          SearchPageGlobals
+                              .miniBusinessLocations.value[index - 2];
+                      return Center(
+                          child: BusinessLocationThumbnail(
+                              locationId: minibusinessLocation.locationId));
+                    },
+                  ),
+                );
+              });
+        },
+      ),
+      Positioned(
+        top: 50,
+        child: SizedBox(
+            width: MediaQuery.of(context).size.width,
+            child: const MySearchBar(tag: "mapviewtag")),
       ),
     ]);
   }

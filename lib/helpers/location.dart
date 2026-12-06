@@ -6,14 +6,23 @@ import 'package:http/http.dart' as http;
 
 class LocationSuggestion {
   const LocationSuggestion(
-      {required this.locationString, required this.latLng});
+      {required this.name, required this.subtitle, required this.latLng});
 
-  final String locationString;
+  fromJson(Map<String, dynamic> json) {}
+
+  final String name;
+  final String subtitle;
   final List<double> latLng;
 }
 
 Future<({List<LocationSuggestion>? suggestions, http.Response response})>
     getLocationSuggestions(String query) async {
+  if (query == "") {
+    return (
+      suggestions: null,
+      response: http.Response("No query inputed", 300)
+    );
+  }
   const randomThingy = "c3cedb1eb7154154936cba8a5b60fb0b";
   final encodedQuery = Uri.encodeComponent(query);
 
@@ -30,14 +39,20 @@ Future<({List<LocationSuggestion>? suggestions, http.Response response})>
   final jsonData = jsonDecode(response.body);
 
   List<LocationSuggestion> suggestions = [];
-  for (Map results in jsonData["results"]) {
+  for (Map<String, dynamic> results in jsonData["results"]) {
     log.i(results);
+    if (!results.containsKey("name")) {
+      continue;
+    }
     final suggestionLocation = [
       results["lat"] as double,
       results["lon"] as double
     ];
     final suggestion = LocationSuggestion(
-        locationString: results["name"], latLng: suggestionLocation);
+      name: results["name"],
+      subtitle: results["address_line2"],
+      latLng: suggestionLocation,
+    );
 
     suggestions.add(suggestion);
   }

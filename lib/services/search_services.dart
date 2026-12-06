@@ -1,8 +1,10 @@
+import 'package:nextfind/helpers/location.dart';
 import 'package:nextfind/models/tag_models.dart';
 import 'package:rapidfuzz/rapidfuzz.dart' as fuzz;
 import 'package:flutter/material.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/services/business_services.dart';
+import 'package:nextfind/services/device_services.dart';
 import 'package:nextfind/helpers/networking.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/services/tag_services.dart';
@@ -54,12 +56,13 @@ class SearchPageGlobals {
     reloadUserPositionTrigger.value = !reloadUserPositionTrigger.value;
   }
 
-  static void changeMapLocation(List<double> newLocation,{Duration duration = const Duration(milliseconds: 300)}) {
+  static void changeMapLocation(List<double> newLocation,
+      {Duration duration = const Duration(milliseconds: 300),double zoom = 16}) {
     if (mapController != null) {
       SearchPageGlobals.mapController!.animateCamera(
         duration: duration,
         map_gl.CameraUpdate.newLatLngZoom(
-            map_gl.LatLng(newLocation[0], newLocation[1]), 16),
+            map_gl.LatLng(newLocation[0], newLocation[1]), zoom),
       );
     }
   }
@@ -90,6 +93,8 @@ class SearchPageGlobals {
 
 class SearchServices {
   static ValueNotifier<bool> isMetric = ValueNotifier(false);
+  static List<String> businessSearches = [];
+  static List<LocationSuggestion> locationSearches = [];
 
   static int sortingByIndex = 1;
   static const List sortingByValues = ["Relevance", "Distance", "Rating"];
@@ -110,9 +115,42 @@ class SearchServices {
     return notifier;
   }();
   static int searchRadius = searchRadiusValues[searchRadiusIndex.value];
+  static LocationSuggestion? chosenSuggestion;
 
   static final TextEditingController locationTextController =
-      TextEditingController(text: "Current Location");
+      TextEditingController();
+
+  static void setLocationToSuggestion(
+      LocationSuggestion suggestion) {
+    SearchServices.locationTextController.text =
+        "${suggestion.name}, ${suggestion.subtitle}";
+    UserService.userLocation = suggestion.latLng;
+    chosenSuggestion = suggestion;
+    
+  }
+
+  static Future<void> setLocationToPhysicalLocation() async {
+    locationTextController.text = "Current Location";
+    final deviceLocation = await DeviceServices.getDeviceLocation();
+    if (deviceLocation == null) {
+      return;
+    }
+    UserService.userLocation = deviceLocation;
+    chosenSuggestion = null;
+    
+  }
+
+  static void addBusinessSearch(String query) {
+    if (businessSearches.contains(query)) {
+      businessSearches.add(query);
+    }
+  }
+
+  static void addLocationSearch(LocationSuggestion suggestion) {
+    if (locationSearches.contains(suggestion)) {
+      locationSearches.add(suggestion);
+    }
+  }
 
   static List<dynamic> rankBusinessNamesAndTags(String query) {
     final lowerQuery = query.toLowerCase().trim();
@@ -335,7 +373,8 @@ class _MySearchBarState extends State<MySearchBar> with RouteAware {
                 valueListenable: SearchServices.searchBarController,
                 builder: (_, __, ___) {
                   final Widget widgetOnViewBar =
-                      SearchServices.searchBarController.text.isEmpty
+                      SearchServices.searchBarController.text.isEmpty &&
+                              SearchServices.locationTextController.text.isEmpty
                           ? const Row(children: [
                               Icon(
                                 Icons.search,
@@ -371,13 +410,16 @@ class _MySearchBarState extends State<MySearchBar> with RouteAware {
                               // Flexible(child: SizedBox(width: 100)),
                               const SizedBox(width: 20),
 
-                              MyText(
-                                SearchServices.locationTextController.text,
-                                size: 15,
-                                color: AppColors.deselected,
-                                overflow: TextOverflow.ellipsis,
-                                maxlines: 1,
-                                textAlign: TextAlign.left,
+                              Expanded(
+                                // flex: 2,
+                                child: MyText(
+                                  SearchServices.locationTextController.text,
+                                  size: 15,
+                                  color: AppColors.deselected,
+                                  overflow: TextOverflow.ellipsis,
+                                  maxlines: 1,
+                                  textAlign: TextAlign.left,
+                                ),
                               ),
                               const SizedBox(width: 10),
                             ]);

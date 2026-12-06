@@ -2,3 +2,10 @@ todo.txt
 
 
 i need to add recent searches
+
+i need to make the search page list view be a popup
+
+do the login pages next
+
+
+MUST ADD ATTRIBUTION
