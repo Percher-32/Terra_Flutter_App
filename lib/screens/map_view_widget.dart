@@ -8,12 +8,14 @@ import 'package:nextfind/helpers/debug_options.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/business_widgets.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/services/lifecycle_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/page_moves.dart';
 import 'package:nextfind/models/business_models.dart';
 import 'package:nextfind/helpers/logger.dart';
+import 'package:measure_size_builder/measure_size_builder.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 
@@ -59,16 +61,21 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late ScrollController innerSheetController;
 
-  late Map<String, GlobalKey> businessThumbnailKeys;
+  late Map<String, double> businessThumbnailOffsets;
+
+  late double? cachedBusinessWidgetHeight;
 
   late bool userIconZoomedIn;
 
   late bool mapReady;
 
+  late final Map<String, GlobalKey> thumbnailKeys;
+
   double? fullScreenHeight;
 
   @override
   void initState() {
+    cachedBusinessWidgetHeight = null;
     initComplete = false;
     mapReady = false;
     sourceAddedAlready = false;
@@ -78,7 +85,8 @@ class _MapSearchViewState extends State<MapSearchView>
     cameraIsAtUserLocation = ValueNotifier(false);
     sheetController = DraggableScrollableController();
     innerSheetController = ScrollController();
-    businessThumbnailKeys = {};
+    thumbnailKeys = {};
+    businessThumbnailOffsets = {};
 
     super.initState();
 
@@ -100,20 +108,36 @@ class _MapSearchViewState extends State<MapSearchView>
     SearchPageGlobals.isLoading.value = false;
   }
 
+  GlobalKey _keyFor(String locationId) {
+    return thumbnailKeys.putIfAbsent(
+      locationId,
+      () => GlobalKey(debugLabel: locationId),
+    );
+  }
+
   Future<void> _scrollToTarget(GlobalKey? targetKey) async {
     if (targetKey == null) return;
     final targetContext = targetKey.currentContext;
     if (targetContext == null) return;
 
-    final renderObject = targetContext.findRenderObject();
-    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+    if (sheetController.isAttached) {
+      await sheetController.animateTo(
+        0.45,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final renderObject = targetContext.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
 
-    await Scrollable.ensureVisible(
-      targetContext,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-      alignment: 0.0,
-    );
+      await Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        alignment: 0.0,
+      );
+    });
   }
 
   Future<Uint8List?> loadAndRegisterWidgetIcon(
@@ -221,8 +245,13 @@ class _MapSearchViewState extends State<MapSearchView>
     return uint8List;
   }
 
-  /// *This function removes the previous user icon from the app and adds a new one at <b>location</b>
+  /// *This function removes the previous user icon from the app and adds a new one at <b>newLocation</b>
   Future<void> _updateUserPointPosition(List<double> newLocation) async {
+    if (SearchPageGlobals.isLoading.value) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SearchPageGlobals.isLoading.value = true;
+    });
     final List features = [
       {
         "type": "Feature",
@@ -258,6 +287,7 @@ class _MapSearchViewState extends State<MapSearchView>
       await SearchPageGlobals.mapController!
           .setGeoJsonSource("user_marker_source", geoJsonData);
     } else {
+      userSourceAdded = true;
       await SearchPageGlobals.mapController?.addSource(
         "user_marker_source",
         map_gl.GeojsonSourceProperties(
@@ -266,23 +296,20 @@ class _MapSearchViewState extends State<MapSearchView>
         ),
       );
 
-      try {
-        await SearchPageGlobals.mapController?.addLayer(
-          "user_marker_source",
-          "user_marker_layer",
-          const map_gl.SymbolLayerProperties(
-            iconImage: "user_marker",
-            iconSize: kIsWeb ? 1 : 2.0,
-            iconAllowOverlap: true,
-            iconIgnorePlacement: true,
-          ),
-        );
-
-        userSourceAdded = true;
-      } catch (e) {
-        throw e;
-      } finally {}
+      await SearchPageGlobals.mapController?.addLayer(
+        "user_marker_source",
+        "user_marker_layer",
+        const map_gl.SymbolLayerProperties(
+          iconImage: "user_marker",
+          iconSize: kIsWeb ? 1 : 2.0,
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+        ),
+      );
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SearchPageGlobals.isLoading.value = false;
+    });
   }
 
   ///* Register an Icon with a string using location_id
@@ -520,8 +547,16 @@ class _MapSearchViewState extends State<MapSearchView>
           SearchPageGlobals.miniBusinessLocations.value[chosenIndex];
 
       SearchPageGlobals.setChosenBusinessLocation(selectedMiniBusinessLocation);
-      await _scrollToTarget(
-          businessThumbnailKeys[selectedMiniBusinessLocation.locationId]);
+      await sheetController.animateTo(0.45,
+          duration: Duration(milliseconds: 200), curve: Curves.easeOut);
+
+      await innerSheetController.animateTo(
+          ((businessThumbnailOffsets[
+                      selectedMiniBusinessLocation.locationId]) ??
+                  0) -
+              50,
+          duration: Duration(milliseconds: 200),
+          curve: Curves.easeOut);
     }
   }
 
@@ -572,10 +607,16 @@ class _MapSearchViewState extends State<MapSearchView>
         zoomGesturesEnabled: !_lockCamera,
         rotateGesturesEnabled: !_lockCamera,
         tiltGesturesEnabled: !_lockCamera,
-        onCameraMoveStarted: (reason) {
+        onCameraMoveStarted: (reason) async {
+          reason;
           if (reason == map_gl.CameraMoveReason.gesture) {
             cameraIsAtUserLocation.value = false;
             userIconZoomedIn = false;
+            await sheetController.animateTo(
+              0,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+            );
           }
         },
         onMapCreated: (controller) async {
@@ -663,10 +704,11 @@ class _MapSearchViewState extends State<MapSearchView>
         shouldCloseOnMinExtent: false,
         builder: (BuildContext context, ScrollController scrollController) {
           innerSheetController = scrollController;
+          GlobalKey? usedKey;
           return ValueListenableBuilder(
               valueListenable: SearchPageGlobals.miniBusinessLocations,
               builder: (_, locations, ___) {
-                return Container(
+                final Widget container = Container(
                   decoration: const BoxDecoration(
                     color: AppColors.barelyLeveled,
                     borderRadius:
@@ -786,17 +828,42 @@ class _MapSearchViewState extends State<MapSearchView>
                       MiniBusinessLocation minibusinessLocation =
                           locations[index - 3];
 
-                      final key = GlobalKey(
-                          debugLabel: minibusinessLocation.locationId);
-                      businessThumbnailKeys[minibusinessLocation.locationId] =
-                          key;
-                      return Center(
-                          child: BusinessLocationMiniThumbnail(
-                              key: key,
-                              locationId: minibusinessLocation.locationId));
+                      final businessThumbnail = BusinessLocationMiniThumbnail(
+                          key: _keyFor(minibusinessLocation.locationId),
+                          locationId: minibusinessLocation.locationId);
+
+                      return Center(child: businessThumbnail);
                     },
                   ),
                 );
+
+                if (cachedBusinessWidgetHeight == null &&
+                    locations.isNotEmpty) {
+                  LayoutBuilder(builder: (context, size) {
+                    if (size != Size.zero &&
+                        cachedBusinessWidgetHeight != size.height) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            cachedBusinessWidgetHeight = size.height;
+                          });
+                        }
+                      });
+                    }
+                    double offsetCounter = 55;
+                    for (MiniBusinessLocation location in locations) {
+                      offsetCounter += cachedBusinessWidgetHeight ?? 200 + 40;
+                      businessThumbnailOffsets[location.locationId] =
+                          offsetCounter;
+                    }
+                    return BusinessLocationMiniThumbnail(
+                        locationId: locations[0].locationId);
+                  });
+                } else {
+                  log.i("YYYYYYYYYY");
+                }
+
+                return container;
               });
         },
       ),

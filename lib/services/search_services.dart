@@ -69,11 +69,6 @@ class SearchPageGlobals {
   }
 
   static Future<void> runSearchApiCall() async {
-    if (isLoading.value) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      isLoading.value = true;
-    });
     // await Future.delayed(const Duration(seconds: 1));
 
     hasWifi = await Networking.isOnline();
@@ -89,9 +84,6 @@ class SearchPageGlobals {
 
     miniBusinessLocations.value = values;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      isLoading.value = false;
-    });
   }
 }
 
