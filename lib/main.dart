@@ -29,6 +29,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Next Find',
+      
 
       theme: ThemeData(
         primaryColor: AppColors.primary,

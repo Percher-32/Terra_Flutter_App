@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+
 
 class Rating {
   const Rating(
@@ -22,7 +22,7 @@ class Rating {
         rating: json["rating"],
         weight: json["weight"],
         userId: json["userId"],
-        time: DateTime.parse(json["time"]),
+        time: DateTime.parse(json["created_at"]),
         review: json["review"]);
   }
 }

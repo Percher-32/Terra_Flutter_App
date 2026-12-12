@@ -57,6 +57,10 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late final DraggableScrollableController sheetController;
 
+  late ScrollController innerSheetController;
+
+  late Map<String, GlobalKey> businessThumbnailKeys;
+
   late bool userIconZoomedIn;
 
   late bool mapReady;
@@ -73,6 +77,8 @@ class _MapSearchViewState extends State<MapSearchView>
     _lockCamera = false;
     cameraIsAtUserLocation = ValueNotifier(false);
     sheetController = DraggableScrollableController();
+    innerSheetController = ScrollController();
+    businessThumbnailKeys = {};
 
     super.initState();
 
@@ -92,6 +98,22 @@ class _MapSearchViewState extends State<MapSearchView>
 
     initComplete = true;
     SearchPageGlobals.isLoading.value = false;
+  }
+
+  Future<void> _scrollToTarget(GlobalKey? targetKey) async {
+    if (targetKey == null) return;
+    final targetContext = targetKey.currentContext;
+    if (targetContext == null) return;
+
+    final renderObject = targetContext.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+
+    await Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      alignment: 0.0,
+    );
   }
 
   Future<Uint8List?> loadAndRegisterWidgetIcon(
@@ -257,6 +279,8 @@ class _MapSearchViewState extends State<MapSearchView>
         );
 
         userSourceAdded = true;
+      } catch (e) {
+        throw e;
       } finally {}
     }
   }
@@ -496,6 +520,8 @@ class _MapSearchViewState extends State<MapSearchView>
           SearchPageGlobals.miniBusinessLocations.value[chosenIndex];
 
       SearchPageGlobals.setChosenBusinessLocation(selectedMiniBusinessLocation);
+      await _scrollToTarget(
+          businessThumbnailKeys[selectedMiniBusinessLocation.locationId]);
     }
   }
 
@@ -514,6 +540,13 @@ class _MapSearchViewState extends State<MapSearchView>
     return Stack(alignment: AlignmentGeometry.center, children: [
       Positioned.fill(
           child: map_gl.MapLibreMap(
+        attributionButtonPosition: map_gl.AttributionButtonPosition.bottomLeft,
+
+        // 2. Offset the attribution button from that corner (x, y in logical pixels)
+        attributionButtonMargins: const Point(16, 100),
+
+        // 3. Offset the MapLibre logo from the bottom-left corner (x, y)
+        logoViewMargins: const Point(16, 48),
         styleString:
             "https://api.maptiler.com/maps/01a196d6-bda3-74d5-b701-fd441b3d6892/style.json?key=6qbiNDxrdNlr98KHQ1F9",
         initialCameraPosition: map_gl.CameraPosition(
@@ -620,26 +653,227 @@ class _MapSearchViewState extends State<MapSearchView>
                   },
                 );
               })),
-      // ValueListenableBuilder<MainSearchPageMode>(
-      //   valueListenable: SearchPageGlobals.mapMode,
-      //   builder: (_, choosing, __) {
-      //     if (choosing != MainSearchPageMode.thumbnail) {
-      //       return const SizedBox();
-      //     }
-      //     if (SearchPageGlobals.chosenBusinessLocation == null) {
-      //       return const SizedBox();
-      //     }
+      DraggableScrollableSheet(
+        initialChildSize: exactFraction, // Starts taking up 30% of the screen
+        minChildSize: exactFraction,
+        maxChildSize: 1, // Expands up to 80%
+        snap: true,
+        controller: sheetController,
+        snapSizes: [exactFraction, 0.45, 1],
+        shouldCloseOnMinExtent: false,
+        builder: (BuildContext context, ScrollController scrollController) {
+          innerSheetController = scrollController;
+          return ValueListenableBuilder(
+              valueListenable: SearchPageGlobals.miniBusinessLocations,
+              builder: (_, locations, ___) {
+                return Container(
+                  decoration: const BoxDecoration(
+                    color: AppColors.barelyLeveled,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    controller:
+                        scrollController, // This makes the sheet draggable!
+                    itemCount: locations.length + 3,
+                    separatorBuilder: (context, index) {
+                      return SizedBox(
+                        height: index == 0 || index == 1
+                            ? 0
+                            : index == 2
+                                ? 10
+                                : 40,
+                      );
+                    },
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return ListenableBuilder(
+                            listenable: sheetController,
+                            builder: (BuildContext context, __) {
+                              final double fadeValue =
+                                  ((sheetController.size - 0.5) * 3)
+                                      .clamp(0, 1)
+                                      .toDouble();
+                              final double eased =
+                                  Curves.easeInOut.transform(fadeValue);
+                              return GestureDetector(
+                                  onTap: () async {
+                                    if (fadeValue < 0.5) {
+                                      await sheetController.animateTo(1,
+                                          duration: Duration(milliseconds: 200),
+                                          curve: Curves.easeOut);
+                                    }
+                                  },
+                                  child: Opacity(
+                                      opacity: 1 - eased,
+                                      child: Expanded(
+                                          child: Center(
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(
+                                              vertical: 12.0),
+                                          width: 48.0,
+                                          height: 5.0,
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey[400],
+                                            borderRadius:
+                                                BorderRadius.circular(2.5),
+                                          ),
+                                        ),
+                                      ))));
+                            });
+                      }
+                      if (index == 1) {
+                        return ListenableBuilder(
+                            listenable: sheetController,
+                            builder: (BuildContext context, __) {
+                              final double fadeValue =
+                                  ((sheetController.size - 0.5) * 1)
+                                      .clamp(0, 1)
+                                      .toDouble();
+                              final double eased =
+                                  Curves.easeInOut.transform(fadeValue);
+                              return SizedBox(
+                                height: eased * 300,
+                              );
+                            });
+                      }
+                      if (index == 2) {
+                        return ListenableBuilder(
+                          listenable: sheetController,
+                          builder: (BuildContext context, __) {
+                            final double fadeValue =
+                                ((sheetController.size - 0.1) * 3)
+                                    .clamp(0, 1)
+                                    .toDouble();
+                            final double eased =
+                                Curves.easeInOut.transform(fadeValue);
+                            return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  if (fadeValue < 0.5) {
+                                    await sheetController.animateTo(1,
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        curve: Curves.easeOut);
+                                  }
+                                },
+                                child: SizedBox(
+                                    height: 40,
+                                    child: Stack(
+                                        alignment: AlignmentGeometry.topCenter,
+                                        children: [
+                                          Opacity(
+                                              opacity: eased,
+                                              child: const MyText(
+                                                "Rankings",
+                                                size: 17,
+                                                textAlign: TextAlign.center,
+                                                fontWeight: FontWeight.w800,
+                                              )),
+                                          Opacity(
+                                              opacity: 1 - eased,
+                                              child: const MyText(
+                                                "Tap to Open Up List View",
+                                                size: 20,
+                                                textAlign: TextAlign.center,
+                                                fontWeight: FontWeight.w800,
+                                              )),
+                                        ])));
+                          },
+                        );
+                      }
+                      MiniBusinessLocation minibusinessLocation =
+                          locations[index - 3];
 
-      //     return Positioned(
-      //       bottom: 60,
-      //       // left: 20,
-      //       child: BusinessLocationThumbnail(
-      //           locationId:
-      //               SearchPageGlobals.chosenBusinessLocation!.locationId),
-      //     );
-      //   },
-      // ),
-
+                      final key = GlobalKey(
+                          debugLabel: minibusinessLocation.locationId);
+                      businessThumbnailKeys[minibusinessLocation.locationId] =
+                          key;
+                      return Center(
+                          child: BusinessLocationMiniThumbnail(
+                              key: key,
+                              locationId: minibusinessLocation.locationId));
+                    },
+                  ),
+                );
+              });
+        },
+      ),
+      Positioned(
+        top: 0,
+        child: Column(children: [
+          Container(
+            height: 50,
+            width: MediaQuery.of(context).size.width,
+            color: AppColors.background,
+          ),
+          SizedBox(
+              height: 130,
+              width: MediaQuery.of(context).size.width,
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                        AppColors.background,
+                        Colors.transparent,
+                      ],
+                          stops: [
+                        0,
+                        1
+                      ])),
+                ),
+              ))
+        ]),
+      ),
+      Positioned(
+        top: 50,
+        child: SizedBox(
+            width: MediaQuery.of(context).size.width,
+            child: const MySearchBar(tag: "mapviewtag")),
+      ),
+      ListenableBuilder(
+          listenable: sheetController,
+          builder: (BuildContext context, __) {
+            if (!sheetController.isAttached) {
+              return SizedBox();
+            }
+            final double fadeValue =
+                ((sheetController.size - 0.5) * 2).clamp(0, 1).toDouble();
+            final double eased = Curves.easeInOut.transform(fadeValue);
+            return Positioned(
+              bottom: eased * 50,
+              child: Opacity(
+                  opacity: eased,
+                  child: IgnorePointer(
+                      ignoring: eased < 0.8,
+                      child: Material(
+                          color: AppColors.secondaryLeveled,
+                          borderRadius: BorderRadius.circular(10),
+                          clipBehavior: Clip.hardEdge,
+                          child: InkWell(
+                              splashColor: AppColors.primary,
+                              highlightColor: AppColors.primary,
+                              onTap: () {
+                                sheetController.animateTo(0,
+                                    duration: const Duration(milliseconds: 200),
+                                    curve: Curves.easeOut);
+                                innerSheetController.animateTo(0,
+                                    duration: const Duration(milliseconds: 200),
+                                    curve: Curves.easeOut);
+                                // scrollController.(0,
+                                //     duration: Duration(milliseconds: 200),
+                                //     curve: Curves.easeOut);
+                              },
+                              child: const Padding(
+                                  padding: EdgeInsetsGeometry.symmetric(
+                                      horizontal: 20, vertical: 10),
+                                  child: MyText("To Map")))))),
+            );
+          }),
       ValueListenableBuilder<bool>(
         valueListenable: SearchPageGlobals.isLoading,
         builder: (_, choosing, __) {
@@ -659,114 +893,6 @@ class _MapSearchViewState extends State<MapSearchView>
             ),
           ));
         },
-      ),
-      DraggableScrollableSheet(
-        initialChildSize: exactFraction, // Starts taking up 30% of the screen
-        minChildSize: exactFraction,
-        maxChildSize: 1, // Expands up to 80%
-        snap: true,
-        controller: sheetController,
-        snapSizes: [exactFraction, 0.5, 1],
-        shouldCloseOnMinExtent: false,
-        builder: (BuildContext context, ScrollController scrollController) {
-          return ValueListenableBuilder(
-              valueListenable: SearchPageGlobals.miniBusinessLocations,
-              builder: (_, __, ___) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(16)),
-                  ),
-                  // A standard vertical scrolling list
-                  child: ListView.separated(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    controller:
-                        scrollController, // This makes the sheet draggable!
-                    itemCount:
-                        SearchPageGlobals.miniBusinessLocations.value.length +
-                            2,
-                    separatorBuilder: (context, index) {
-                      return SizedBox(
-                        height: index == 0
-                            ? 0
-                            : index == 1
-                                ? 10
-                                : 40,
-                      );
-                    },
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Center(
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 12.0),
-                            width: 48.0,
-                            height: 5.0,
-                            decoration: BoxDecoration(
-                              color: Colors.grey[400],
-                              borderRadius: BorderRadius.circular(2.5),
-                            ),
-                          ),
-                        );
-                      }
-                      if (index == 1) {
-                        return ListenableBuilder(
-                          listenable: sheetController,
-                          builder: (BuildContext context, __) {
-                            final double fadeValue =
-                                ((sheetController.size - 0.1) * 3)
-                                    .clamp(0, 1)
-                                    .toDouble();
-                            return GestureDetector(
-                                onTap: () async {
-                                  if (fadeValue < 0.5) {
-                                    await sheetController.animateTo(1,
-                                        duration: Duration(milliseconds: 100),
-                                        curve: Curves.easeOut);
-                                  }
-                                },
-                                child: Container(
-                                    height: 60,
-                                    child: Stack(
-                                        alignment: AlignmentGeometry.topCenter,
-                                        children: [
-                                          Opacity(
-                                              opacity: fadeValue,
-                                              child: MyText(
-                                                "Rankings",
-                                                size: 17,
-                                                textAlign: TextAlign.center,
-                                                fontWeight: FontWeight.w800,
-                                              )),
-                                          Opacity(
-                                              opacity: 1 - fadeValue,
-                                              child: MyText(
-                                                "Tap to Open Up List View",
-                                                size: 20,
-                                                textAlign: TextAlign.center,
-                                                fontWeight: FontWeight.w800,
-                                              )),
-                                        ])));
-                          },
-                        );
-                      }
-                      MiniBusinessLocation minibusinessLocation =
-                          SearchPageGlobals
-                              .miniBusinessLocations.value[index - 2];
-                      return Center(
-                          child: BusinessLocationThumbnail(
-                              locationId: minibusinessLocation.locationId));
-                    },
-                  ),
-                );
-              });
-        },
-      ),
-      Positioned(
-        top: 50,
-        child: SizedBox(
-            width: MediaQuery.of(context).size.width,
-            child: const MySearchBar(tag: "mapviewtag")),
       ),
     ]);
   }

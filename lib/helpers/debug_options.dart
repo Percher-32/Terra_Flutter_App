@@ -7,6 +7,9 @@ class NextfindDebugOptions {
   static bool keepAllNetworkImagesAsDefault = true;
   static bool keepIsOnlineAsTrue = true;
 
+  //* Ratings Data Option
+  static bool useTestRatingsData = true;
+
   //* MapLibre Options
   static bool cacheBusinessMarkerIcons = true;
   static bool remakeMapLibreLayer = true;

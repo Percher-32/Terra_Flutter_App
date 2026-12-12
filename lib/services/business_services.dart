@@ -61,7 +61,7 @@ class BusinessService {
 
   static bool storedAllFullLocationDataDEBUGOPTION = false;
 
-  static storeAllLocationData() async {
+  static storeTestLocationData() async {
     if (storedAllFullLocationDataDEBUGOPTION ||
         !NextfindDebugOptions.useBusinessDataTestData) {
       return;
@@ -111,7 +111,7 @@ class BusinessService {
   }
 
   static Future<BusinessLocation> getBusinessLocation(String locationId) async {
-    await storeAllLocationData();
+    await storeTestLocationData();
     if (businessLocationLookup.containsKey(locationId)) {
       return businessLocationLookup[locationId]!;
     } else {

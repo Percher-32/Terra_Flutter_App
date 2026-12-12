@@ -57,7 +57,8 @@ class SearchPageGlobals {
   }
 
   static void changeMapLocation(List<double> newLocation,
-      {Duration duration = const Duration(milliseconds: 300),double zoom = 16}) {
+      {Duration duration = const Duration(milliseconds: 300),
+      double zoom = 16}) {
     if (mapController != null) {
       SearchPageGlobals.mapController!.animateCamera(
         duration: duration,
@@ -73,21 +74,24 @@ class SearchPageGlobals {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       isLoading.value = true;
     });
+    // await Future.delayed(const Duration(seconds: 1));
 
     hasWifi = await Networking.isOnline();
 
-    miniBusinessLocations.value = (await BusinessService.getNearbyBusinesses(
+    final values = (await BusinessService.getNearbyBusinesses(
       location: UserService.userLocation,
       query: SearchServices.searchBarController.text,
       maxdist: SearchServices.searchRadius,
       type: SearchServices.categoryIndex.value,
     ))!;
 
+    values.shuffle();
+
+    miniBusinessLocations.value = values;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       isLoading.value = false;
     });
-
-    reloadMap();
   }
 }
 
@@ -120,13 +124,11 @@ class SearchServices {
   static final TextEditingController locationTextController =
       TextEditingController();
 
-  static void setLocationToSuggestion(
-      LocationSuggestion suggestion) {
+  static void setLocationToSuggestion(LocationSuggestion suggestion) {
     SearchServices.locationTextController.text =
         "${suggestion.name}, ${suggestion.subtitle}";
     UserService.userLocation = suggestion.latLng;
     chosenSuggestion = suggestion;
-    
   }
 
   static Future<void> setLocationToPhysicalLocation() async {
@@ -137,7 +139,6 @@ class SearchServices {
     }
     UserService.userLocation = deviceLocation;
     chosenSuggestion = null;
-    
   }
 
   static void addBusinessSearch(String query) {
