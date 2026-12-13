@@ -20,6 +20,8 @@ enum MainSearchPageMode { map, list, choosing, thumbnail }
 enum BusinessMarkerLevel { full, reduced, mini }
 
 class SearchPageGlobals {
+  static double? cachedBusinessWidgetHeight;
+  static Map<String, double> businessThumbnailOffsets = {};
   static final ValueNotifier<MainSearchPageMode> mapMode =
       ValueNotifier(MainSearchPageMode.map);
   static final ValueNotifier<bool> runSearchTrigger = ValueNotifier(false);
@@ -39,6 +41,23 @@ class SearchPageGlobals {
 
   static map_gl.MapLibreMapController? mapController;
 
+  static void setCachedBusinessHeight(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+
+      final renderObject = context.findRenderObject();
+
+      if (renderObject is RenderBox && renderObject.hasSize) {
+        final height = renderObject.size.height;
+        if (height > 40 &&
+            SearchPageGlobals.cachedBusinessWidgetHeight != height) {
+          SearchPageGlobals.cachedBusinessWidgetHeight = height;
+          _reloadOffsets();
+        }
+      }
+    });
+  }
+
   static void setChosenBusinessLocation(
       MiniBusinessLocation miniBusinessLocation) {
     chosenBusinessLocation = miniBusinessLocation;
@@ -47,9 +66,7 @@ class SearchPageGlobals {
   }
 
   static void reloadMap() {
-    if (mapMode.value == MainSearchPageMode.map) {
-      runSearchTrigger.value = !runSearchTrigger.value;
-    }
+    runSearchTrigger.value = !runSearchTrigger.value;
   }
 
   static void reloadUserPosition() {
@@ -65,6 +82,16 @@ class SearchPageGlobals {
         map_gl.CameraUpdate.newLatLngZoom(
             map_gl.LatLng(newLocation[0], newLocation[1]), zoom),
       );
+    }
+  }
+
+  static void _reloadOffsets() {
+    double offset = 7;
+    businessThumbnailOffsets = {};
+    for (MiniBusinessLocation location
+        in SearchPageGlobals.miniBusinessLocations.value) {
+      businessThumbnailOffsets[location.locationId] = offset;
+      offset += SearchPageGlobals.cachedBusinessWidgetHeight! + 40;
     }
   }
 
@@ -84,6 +111,9 @@ class SearchPageGlobals {
 
     miniBusinessLocations.value = values;
 
+    if (SearchPageGlobals.cachedBusinessWidgetHeight != null) {
+      _reloadOffsets();
+    }
   }
 }
 

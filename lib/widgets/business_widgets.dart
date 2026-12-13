@@ -31,9 +31,8 @@ String parseAddress(Map address, int houseNumber) {
 
 class BusinessLocationThumbnail extends StatefulWidget {
   const BusinessLocationThumbnail(
-      {required this.locationId, super.key, this.scale = 1});
+      {required this.locationId, super.key});
   final String locationId;
-  final double scale;
 
   @override
   State<BusinessLocationThumbnail> createState() =>
@@ -455,7 +454,7 @@ class _BusinessLocationMiniThumbnailState
             if (snapshot.data is! Map) {
               return const SizedBox();
             }
-
+            SearchPageGlobals.setCachedBusinessHeight(context);
             final miniBusinessLocation = snapshot.data![widget.locationId]!;
             return BusinessLocationMiniThumbnailBodyWidget(
                 miniBusinessLocation: miniBusinessLocation);

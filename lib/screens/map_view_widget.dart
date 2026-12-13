@@ -61,10 +61,6 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late ScrollController innerSheetController;
 
-  late Map<String, double> businessThumbnailOffsets;
-
-  late double? cachedBusinessWidgetHeight;
-
   late bool userIconZoomedIn;
 
   late bool mapReady;
@@ -75,7 +71,6 @@ class _MapSearchViewState extends State<MapSearchView>
 
   @override
   void initState() {
-    cachedBusinessWidgetHeight = null;
     initComplete = false;
     mapReady = false;
     sourceAddedAlready = false;
@@ -86,7 +81,6 @@ class _MapSearchViewState extends State<MapSearchView>
     sheetController = DraggableScrollableController();
     innerSheetController = ScrollController();
     thumbnailKeys = {};
-    businessThumbnailOffsets = {};
 
     super.initState();
 
@@ -113,31 +107,6 @@ class _MapSearchViewState extends State<MapSearchView>
       locationId,
       () => GlobalKey(debugLabel: locationId),
     );
-  }
-
-  Future<void> _scrollToTarget(GlobalKey? targetKey) async {
-    if (targetKey == null) return;
-    final targetContext = targetKey.currentContext;
-    if (targetContext == null) return;
-
-    if (sheetController.isAttached) {
-      await sheetController.animateTo(
-        0.45,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final renderObject = targetContext.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.hasSize) return;
-
-      await Scrollable.ensureVisible(
-        targetContext,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-        alignment: 0.0,
-      );
-    });
   }
 
   Future<Uint8List?> loadAndRegisterWidgetIcon(
@@ -378,6 +347,7 @@ class _MapSearchViewState extends State<MapSearchView>
         "properties": {
           "iconId": "BUSINESSMARKERICON_INDEX:$index",
           "rating": miniBusinessLocation.averageRating!.toStringAsFixed(1),
+          "numRatings": miniBusinessLocation.numRatings,
           "name": miniBusinessLocation.name,
           "index": index
         }
@@ -486,7 +456,7 @@ class _MapSearchViewState extends State<MapSearchView>
             "\n ",
             ["get", "rating"],
             " (",
-            ['get', 'index'],
+            ['get', 'numRatings'],
             ")",
           ],
           textJustify: 'left',
@@ -551,11 +521,10 @@ class _MapSearchViewState extends State<MapSearchView>
           duration: Duration(milliseconds: 200), curve: Curves.easeOut);
 
       await innerSheetController.animateTo(
-          ((businessThumbnailOffsets[
-                      selectedMiniBusinessLocation.locationId]) ??
-                  0) -
-              50,
-          duration: Duration(milliseconds: 200),
+          ((SearchPageGlobals.businessThumbnailOffsets[
+                  selectedMiniBusinessLocation.locationId]) ??
+              0),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut);
     }
   }
@@ -612,6 +581,11 @@ class _MapSearchViewState extends State<MapSearchView>
           if (reason == map_gl.CameraMoveReason.gesture) {
             cameraIsAtUserLocation.value = false;
             userIconZoomedIn = false;
+            await innerSheetController.animateTo(
+              0,
+              duration: const Duration(milliseconds: 100),
+              curve: Curves.easeOut,
+            );
             await sheetController.animateTo(
               0,
               duration: const Duration(milliseconds: 250),
@@ -695,16 +669,15 @@ class _MapSearchViewState extends State<MapSearchView>
                 );
               })),
       DraggableScrollableSheet(
-        initialChildSize: exactFraction, // Starts taking up 30% of the screen
+        initialChildSize: exactFraction,
         minChildSize: exactFraction,
-        maxChildSize: 1, // Expands up to 80%
+        maxChildSize: 1,
         snap: true,
         controller: sheetController,
-        snapSizes: [exactFraction, 0.45, 1],
+        snapSizes: [exactFraction, 1],
         shouldCloseOnMinExtent: false,
         builder: (BuildContext context, ScrollController scrollController) {
           innerSheetController = scrollController;
-          GlobalKey? usedKey;
           return ValueListenableBuilder(
               valueListenable: SearchPageGlobals.miniBusinessLocations,
               builder: (_, locations, ___) {
@@ -737,8 +710,7 @@ class _MapSearchViewState extends State<MapSearchView>
                                   ((sheetController.size - 0.5) * 3)
                                       .clamp(0, 1)
                                       .toDouble();
-                              final double eased =
-                                  Curves.easeInOut.transform(fadeValue);
+                              final double eased = fadeValue;
                               return GestureDetector(
                                   onTap: () async {
                                     if (fadeValue < 0.5) {
@@ -837,32 +809,6 @@ class _MapSearchViewState extends State<MapSearchView>
                   ),
                 );
 
-                if (cachedBusinessWidgetHeight == null &&
-                    locations.isNotEmpty) {
-                  LayoutBuilder(builder: (context, size) {
-                    if (size != Size.zero &&
-                        cachedBusinessWidgetHeight != size.height) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          setState(() {
-                            cachedBusinessWidgetHeight = size.height;
-                          });
-                        }
-                      });
-                    }
-                    double offsetCounter = 55;
-                    for (MiniBusinessLocation location in locations) {
-                      offsetCounter += cachedBusinessWidgetHeight ?? 200 + 40;
-                      businessThumbnailOffsets[location.locationId] =
-                          offsetCounter;
-                    }
-                    return BusinessLocationMiniThumbnail(
-                        locationId: locations[0].locationId);
-                  });
-                } else {
-                  log.i("YYYYYYYYYY");
-                }
-
                 return container;
               });
         },
@@ -910,7 +856,7 @@ class _MapSearchViewState extends State<MapSearchView>
             }
             final double fadeValue =
                 ((sheetController.size - 0.5) * 2).clamp(0, 1).toDouble();
-            final double eased = Curves.easeInOut.transform(fadeValue);
+            final double eased = fadeValue;
             return Positioned(
               bottom: eased * 50,
               child: Opacity(

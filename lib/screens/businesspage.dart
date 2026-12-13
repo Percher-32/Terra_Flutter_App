@@ -6,7 +6,9 @@ import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/services/tag_services.dart';
+import 'package:nextfind/services/rating_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
+import 'package:nextfind/widgets/rating_widgets.dart';
 import 'package:nextfind/helpers/logger.dart';
 import 'package:nextfind/helpers/location.dart';
 import 'dart:math';
@@ -62,7 +64,7 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
                 appBar: PreferredSize(
                   preferredSize: const Size.fromHeight(60),
                   child: Container(
-                      color: AppColors.barelyLeveled,
+                      color: AppColors.background,
                       child: SafeArea(
                           child: ValueListenableBuilder(
                               valueListenable: scrollOffset,
@@ -153,7 +155,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
   @override
   void initState() {
     super.initState();
-    options = ["General", "Location", "Reviews", "Menu"];
+    options = ["General", "Reviews", "Location", "Menu"];
     sectionHeightCache = {};
     sectionKeys = List.generate(options.length, (_) => GlobalKey());
     tabController =
@@ -280,7 +282,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
                         child: Container(
                             height: 50,
                             decoration: const BoxDecoration(
-                                color: AppColors.barelyLeveled,
+                                color: AppColors.background,
                                 borderRadius: BorderRadius.only(
                                     topLeft: Radius.circular(10),
                                     topRight: Radius.circular(10))),
@@ -323,17 +325,15 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
         ),
         SliverToBoxAdapter(
           child: Container(
-            key: sectionKeys[
-                1], // <-- FIXED: Attached to a normal Container (RenderBox)
-            child:
-                LocationPageWidget(businessLocation: widget.businessLocation),
+            key: sectionKeys[1],
+            child: ReviewsPageWidget(businessLocation: widget.businessLocation),
           ),
         ),
         SliverToBoxAdapter(
           child: Container(
-            key: sectionKeys[
-                2], // <-- FIXED: Attached to a normal Container (RenderBox)
-            child: ReviewsPageWidget(businessLocation: widget.businessLocation),
+            key: sectionKeys[2],
+            child:
+                LocationPageWidget(businessLocation: widget.businessLocation),
           ),
         ),
         SliverToBoxAdapter(
@@ -392,7 +392,7 @@ class OptionsNotchState extends State<OptionsNotch> {
   @override
   Widget build(BuildContext context) {
     return Material(
-        color: AppColors.barelyLeveled,
+        color: AppColors.background,
         child: TabBar(
           controller: widget.tabController,
           isScrollable: true,
@@ -419,8 +419,8 @@ class OptionsNotchState extends State<OptionsNotch> {
           ),
           indicatorWeight: 0.0,
           tabAlignment: TabAlignment.start,
-          dividerColor: Colors.transparent,
-          dividerHeight: 1,
+          dividerColor: AppColors.leveled,
+          dividerHeight: 2,
           padding: EdgeInsets.zero,
           labelColor: AppColors.text,
           unselectedLabelColor: AppColors.deselected,
@@ -562,7 +562,7 @@ class GeneralPageWidget extends StatelessWidget {
             : SizedBox(),
         const SubSubHeading("Tags"),
         Container(
-            color: AppColors.barelyLeveled,
+            color: AppColors.background,
             padding: EdgeInsets.symmetric(vertical: 10),
             child: ConstrainedBox(
               constraints:
@@ -696,11 +696,32 @@ class ReviewsPageWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 800,
+    //! Replace this with an api call for the business's ratings
+      return Container(
+      height: 500,
       color: AppColors.background,
-      child: Column(),
     );
+    // return FutureBuilder(
+    //     future: RatingServices.storeTestRatingData(),
+    //     builder: (BuildContext context, AsyncSnapshot<void> snapshot) {
+    //       log.i(RatingServices.cachedRatings);
+    //       final List<int> myRatingsIds = RatingServices.cachedRatings.entries
+    //           .where((entry) =>
+    //               entry.value.locationId == businessLocation.locationId)
+    //           .map((entry) => entry.key)
+    //           .toList();
+
+    //       return ListView.separated(
+    //         separatorBuilder: (BuildContext context, int index) {
+    //           return const SizedBox(height: 20);
+    //         },
+    //         itemBuilder: (BuildContext context, int index) {
+    //           final ratingId = myRatingsIds[index];
+    //           return ReviewBlock(ratingId: ratingId);
+    //         },
+    //         itemCount: myRatingsIds.length,
+    //       );
+    //     });
   }
 }
 

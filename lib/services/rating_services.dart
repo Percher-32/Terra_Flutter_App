@@ -9,8 +9,9 @@ import 'package:nextfind/models/rating_models.dart';
 class RatingServices {
   static Map<int, Rating> cachedRatings = {};
 
-  static storeTestRatingData() async {
-    if (cachedRatings != {} || !NextfindDebugOptions.useTestRatingsData) {
+  static Future<void> storeTestRatingData() async {
+    log.i(cachedRatings);
+    if (cachedRatings.isNotEmpty || !NextfindDebugOptions.useTestRatingsData) {
       return;
     }
 
@@ -31,7 +32,7 @@ class RatingServices {
     if (cachedRatings.containsKey(id)) {
       return cachedRatings[id]!;
     } else {
-      final rating = await getRatingRequest([id]);
+      final rating = await getRatingRequest(id);
 
       cachedRatings[rating.id] = rating;
 
@@ -40,11 +41,11 @@ class RatingServices {
   }
 
   //* Api calling functions
-  static Future<Rating> getRatingRequest(List<int> ids) async {
+  static Future<Rating> getRatingRequest(int id) async {
     final response = await Networking.apiGet("ENPODINT UNIMPLEMETED");
 
     if (response.statusCode != 200) {
-      log.e("Error getting rating ids $ids , ${response.body}");
+      log.e("Error getting rating ids $id , ${response.body}");
     }
 
     final data = jsonDecode(response.body);
