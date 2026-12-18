@@ -33,7 +33,7 @@ class SearchPageGlobals {
   static final ValueNotifier<List<MiniBusinessLocation>> miniBusinessLocations =
       ValueNotifier([]);
 
-  static final Map<int, Uint8List> businessMarkerIconCache = {};
+  static final Map<int, ({Uint8List main,Uint8List alt })> businessMarkerIconCache = {};
 
   static bool hasWifi = false;
 

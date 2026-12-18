@@ -720,7 +720,7 @@ class ReviewsPageWidget extends StatelessWidget {
     //           return ReviewBlock(ratingId: ratingId);
     //         },
     //         itemCount: myRatingsIds.length,
-    //       );
+    //    `   );
     //     });
   }
 }

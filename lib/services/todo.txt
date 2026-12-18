@@ -4,4 +4,5 @@ todo.txt
 i need to add recent searches
 
 
-Cache business Widget Size
+make the location text in the searchbar clickable
+

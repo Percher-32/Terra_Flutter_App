@@ -283,7 +283,7 @@ class _MapSearchViewState extends State<MapSearchView>
 
   ///* Register an Icon with a string using location_id
   Future<void> addIconMiniBusinessToMap(
-      MiniBusinessLocation miniBusinessLocation, int index) async {
+      MiniBusinessLocation miniBusinessLocation, int index,{bool selected = false}) async {
     try {
       if (!mounted ||
           SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
@@ -297,12 +297,17 @@ class _MapSearchViewState extends State<MapSearchView>
       if (SearchPageGlobals.businessMarkerIconCache
               .containsKey(businessIconCacheKey) &&
           NextfindDebugOptions.cacheBusinessMarkerIcons) {
-        final widgetList =
+
+
+        //Gets the record containing both the main and the alt lists
+        final widgetLists =
             SearchPageGlobals.businessMarkerIconCache[businessIconCacheKey]!;
+
+
         await SearchPageGlobals.mapController
-            ?.addImage("BUSINESSMARKERICON_INDEX:$index", widgetList);
+            ?.addImage("BUSINESSMARKERICON_INDEX:$index", selected ? widgetLists.alt : widgetLists.main);
       } else {
-        final Uint8List? businessMarker = (await loadAndRegisterWidgetIcon(
+        final Uint8List? mainBusinessMarker = (await loadAndRegisterWidgetIcon(
             context,
             BusinessMarker(
                 miniBusinessLocation: miniBusinessLocation, index: index),
@@ -916,22 +921,22 @@ class BusinessMarker extends StatelessWidget {
     super.key,
     required this.miniBusinessLocation,
     required this.index,
+    this.alt = false,
   });
 
   final MiniBusinessLocation miniBusinessLocation;
   final int index;
+  final bool alt;
 
   @override
   Widget build(BuildContext context) {
-    String iconPath = businessIconLookupAlt[miniBusinessLocation.type] ??
+    String iconPath = (alt ? businessIconLookupAlt[miniBusinessLocation.type] : businessIconLookup[miniBusinessLocation.type]) ??
         "assets/icons/svg_logo.png";
     bool verified = miniBusinessLocation.verified;
-    String ratingtext = "-";
 
     if (miniBusinessLocation.averageRating != null) {
       ratingtext = miniBusinessLocation.averageRating!.toStringAsFixed(1);
     }
-    ratingtext = "";
 
     Widget veriBadge = verified
         ? const SizedBox.shrink()
@@ -955,59 +960,12 @@ class BusinessMarker extends StatelessWidget {
                   cacheWidth: 64,
                   cacheHeight: 64,
                 )),
-            // Positioned(
-            //   left: 15,
-            //   top: 0,
-            //   child: Container(
-            //     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            //     decoration: BoxDecoration(
-            //       borderRadius: BorderRadius.circular(10),
-            //       color: AppColors.leveled,
-            //     ),
-            //     child: MyText(
-            //       ratingtext,
-            //       size: 12,
-            //       color: AppColors.text,
-            //     ),
-            //   ),
-            // ),
+
             Positioned(left: 32 - 8, bottom: 0, child: veriBadge),
           ],
         ));
 
-    // Tier 1: Distance Dot
     return businessMarkerMain;
   }
 
-  //       if (businessMrkerLevel == BusinessMarkerLevel.full) ...[
-  //         const SizedBox(width: 8),
-  //         // Text Details
-  //         Column(
-  //           crossAxisAlignment: CrossAxisAlignment.start,
-  //           mainAxisSize: MainAxisSize.min,
-  //           children: [
-  //             SizedBox(
-  //               width: 100,
-  //               child: MyText(
-  //                 miniBusinessLocation.name,
-  //                 size: 12,
-  //                 overflow: TextOverflow.ellipsis,
-  //                 maxlines: 1,
-  //               ),
-  //             ),
-  //             SizedBox(
-  //               width: 100,
-  //               child: MyText(
-  //                 businessTypeLookup[miniBusinessLocation.type] ?? '',
-  //                 size: 10,
-  //                 overflow: TextOverflow.ellipsis,
-  //                 maxlines: 1,
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //       ],
-  //     ],
-  //   ),
-  // );
 }
