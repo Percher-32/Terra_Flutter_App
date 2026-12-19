@@ -1,8 +1,10 @@
 todo.txt
 
+change to mapLibre
 
-i need to add recent searches
+make working filters
+
+add search here buttons
 
 
-make the location text in the searchbar clickable
 

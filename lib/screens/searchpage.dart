@@ -4,14 +4,16 @@ import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/search_services.dart';
+import 'package:nextfind/services/tag_services.dart';
 import 'package:nextfind/helpers/location.dart';
 import 'package:nextfind/page_moves.dart';
 import 'package:go_router/go_router.dart';
 
 class FullScreenSearchWidget extends StatefulWidget {
-  const FullScreenSearchWidget({super.key, required this.tag});
+  const FullScreenSearchWidget({super.key, required this.tag, this.startOn});
 
   final String tag;
+  final String? startOn;
 
   @override
   State<StatefulWidget> createState() => _FullScreenSearchWidgetState();
@@ -51,12 +53,20 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
           await SearchServices.setLocationToPhysicalLocation();
         } else if (functionResp.suggestions!.isEmpty) {
           await SearchServices.setLocationToPhysicalLocation();
+        } else {
+          final suggestion = functionResp.suggestions![0];
+          SearchServices.setLocationToSuggestion(suggestion);
         }
-        final suggestion = functionResp.suggestions![0];
-        SearchServices.setLocationToSuggestion(suggestion);
-
         searchBarFocusNode.requestFocus();
-        setState(() {});
+        // setState(() {});
+      }
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.startOn == "location") {
+        locationInputFocusNode.requestFocus();
+      } else if (widget.startOn == "query") {
+        searchBarFocusNode.requestFocus();
       }
     });
   }
@@ -190,7 +200,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                   if (locationInputFocusNode.hasFocus) {
                                     return ListTile(
                                         title: MyText(
-                                          "Current Location",
+                                          "Use Current Location",
                                           size: 15,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -207,7 +217,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                           setState(() {});
                                         });
                                   } else {
-                                    return SizedBox();
+                                    return SizedBox(height: 0);
                                   }
                                 }),
                             ValueListenableBuilder(
@@ -500,33 +510,96 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                                 valueListenable: SearchServices
                                                     .searchBarController,
                                                 builder: (_, __, ___) {
-                                                  final List rankedItems =
+                                                  final bool isQueryEmpty =
                                                       SearchServices
-                                                          .rankBusinessNamesAndTags(
-                                                              SearchServices
-                                                                  .searchBarController
-                                                                  .text);
+                                                          .searchBarController
+                                                          .text
+                                                          .isEmpty;
+
+                                                  List<dynamic> recentSearches =
+                                                      isQueryEmpty
+                                                          ? SearchServices
+                                                              .businessSearches
+                                                              .toList()
+                                                              .sublist(
+                                                                  0,
+                                                                  SearchServices
+                                                                      .businessSearches
+                                                                      .length
+                                                                      .clamp(
+                                                                          0, 5))
+                                                          : [];
+
+                                                  final List rankedItems =
+                                                      isQueryEmpty
+                                                          ? [
+                                                              ...recentSearches,
+                                                              ...TagServices.searchSimilarTags(
+                                                                  "restraunt",
+                                                                  TagServices
+                                                                      .tagLookup
+                                                                      .values
+                                                                      .toList())
+                                                            ]
+                                                          : SearchServices
+                                                              .rankBusinessNamesAndTags(
+                                                                  SearchServices
+                                                                      .searchBarController
+                                                                      .text);
+
                                                   return Expanded(
                                                       child: ListView.separated(
-                                                    separatorBuilder: (_, __) {
-                                                      return const Divider(
-                                                        color:
-                                                            AppColors.leveled,
-                                                        height: 2,
-                                                        thickness: 1,
-                                                      );
+                                                    separatorBuilder:
+                                                        (_, index) {
+                                                      return index == 0 ||
+                                                              index ==
+                                                                  recentSearches
+                                                                      .length
+                                                          ? SizedBox()
+                                                          : const Divider(
+                                                              color: AppColors
+                                                                  .leveled,
+                                                              height: 2,
+                                                              thickness: 1,
+                                                            );
                                                     },
                                                     itemBuilder:
                                                         (BuildContext context,
                                                             int index) {
-                                                      final searchItem =
-                                                          rankedItems[index];
-                                                      return searchItem
-                                                                  .runtimeType ==
-                                                              Tag
-                                                          ? ListTile(
+                                                      index = index - 1;
+                                                      if (index == -1) {
+                                                        return SizedBox(
+                                                            height: 30);
+                                                      }
+                                                      if (index <
+                                                          recentSearches
+                                                              .length) {
+                                                        return Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          children: [
+                                                            index == 0
+                                                                ? const Row(
+                                                                    children: [
+                                                                        SizedBox(
+                                                                            width:
+                                                                                20),
+                                                                        MyText(
+                                                                          "Recent Searches",
+                                                                          textAlign:
+                                                                              TextAlign.left,
+                                                                          size:
+                                                                              20,
+                                                                          fontWeight:
+                                                                              FontWeight.w700,
+                                                                        )
+                                                                      ])
+                                                                : const SizedBox(),
+                                                            ListTile(
                                                               title: MyText(
-                                                                searchItem.name,
+                                                                rankedItems[
+                                                                    index],
                                                                 size: 15,
                                                                 fontWeight:
                                                                     FontWeight
@@ -535,64 +608,135 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                                               textColor:
                                                                   AppColors
                                                                       .text,
-                                                              leading:
-                                                                  Image.asset(
-                                                                businessIconLookup[
-                                                                    searchItem
-                                                                        .category]!,
-                                                                width: 45,
-                                                                height: 45,
-                                                              ),
+                                                              leading: const Icon(
+                                                                  Icons
+                                                                      .history_outlined,
+                                                                  color:
+                                                                      AppColors
+                                                                          .text,
+                                                                  size: 30),
                                                               onTap: () {
-                                                                if (SearchServices
-                                                                        .searchBarController
-                                                                        .text ==
-                                                                    searchItem
-                                                                        .name) {
-                                                                  context.go(
-                                                                      "/search/map");
-                                                                  goToSearchPage(
-                                                                      context);
-                                                                }
                                                                 SearchServices
                                                                         .searchBarController
                                                                         .text =
-                                                                    searchItem
-                                                                        .name;
-                                                                // setState(() {});
-                                                              })
-                                                          : ListTile(
-                                                              title: MyText(
-                                                                "${searchItem.name} ${searchItem.address["road"] ?? searchItem.address["locality"] ?? searchItem.address["postcode"]}",
-                                                                size: 15,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                              ),
-                                                              textColor:
-                                                                  AppColors
-                                                                      .text,
-                                                              leading: BaseImage(
-                                                                  borderRadius:
-                                                                      BorderRadius
-                                                                          .circular(
-                                                                              10),
+                                                                    rankedItems[
+                                                                        index];
+
+                                                                goToSearchPage(
+                                                                    context);
+                                                              },
+                                                            ),
+                                                            index ==
+                                                                    recentSearches
+                                                                            .length -
+                                                                        1
+                                                                ? const Column(
+                                                                    children: [
+                                                                        Divider(
+                                                                          color:
+                                                                              AppColors.leveled,
+                                                                          height:
+                                                                              2,
+                                                                          thickness:
+                                                                              1,
+                                                                        ),
+                                                                        SizedBox(
+                                                                            height:
+                                                                                10),
+                                                                        Row(
+                                                                            children: [
+                                                                              SizedBox(width: 20),
+                                                                              MyText(
+                                                                                "Suggestions",
+                                                                                textAlign: TextAlign.left,
+                                                                                size: 20,
+                                                                                fontWeight: FontWeight.w700,
+                                                                              )
+                                                                            ]),
+                                                                        SizedBox(
+                                                                            height:
+                                                                                10)
+                                                                      ])
+                                                                : const SizedBox(),
+                                                          ],
+                                                        );
+                                                      } else {
+                                                        final searchItem =
+                                                            rankedItems[index];
+                                                        return searchItem
+                                                                    .runtimeType ==
+                                                                Tag
+                                                            ? ListTile(
+                                                                title: MyText(
+                                                                  searchItem
+                                                                      .name,
+                                                                  size: 15,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                                textColor:
+                                                                    AppColors
+                                                                        .text,
+                                                                leading:
+                                                                    Image.asset(
+                                                                  businessIconLookup[
+                                                                      searchItem
+                                                                          .category]!,
                                                                   width: 45,
                                                                   height: 45,
-                                                                  url: searchItem
-                                                                          .thumbnailPath ??
-                                                                      "No Url"),
-                                                              onTap: () {
-                                                                context.push(
-                                                                    "/business-location/${searchItem.locationId}");
-                                                                // setState(() {});
-                                                              });
+                                                                ),
+                                                                onTap: () {
+                                                                  SearchServices
+                                                                          .searchBarController
+                                                                          .text =
+                                                                      searchItem
+                                                                          .name;
+                                                                  SearchServices
+                                                                      .businessSearches
+                                                                      .add(SearchServices
+                                                                          .searchBarController
+                                                                          .text);
+
+                                                                  goToSearchPage(
+                                                                      context);
+                                                                })
+                                                            : ListTile(
+                                                                title: MyText(
+                                                                  "${searchItem.name} ${searchItem.address["road"] ?? searchItem.address["locality"] ?? searchItem.address["postcode"]}",
+                                                                  size: 15,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                                textColor:
+                                                                    AppColors
+                                                                        .text,
+                                                                leading: BaseImage(
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                            10),
+                                                                    width: 45,
+                                                                    height: 45,
+                                                                    url: searchItem
+                                                                            .thumbnailPath ??
+                                                                        "No Url"),
+                                                                onTap: () {
+                                                                  context.push(
+                                                                      "/business-location/${searchItem.locationId}");
+                                                                  SearchServices
+                                                                      .businessSearches
+                                                                      .add(SearchServices
+                                                                          .searchBarController
+                                                                          .text);
+                                                                });
+                                                      }
                                                     },
                                                     // shrinkWrap: true,
                                                     scrollDirection:
                                                         Axis.vertical,
                                                     itemCount:
-                                                        rankedItems.length,
+                                                        rankedItems.length + 1,
                                                   ));
                                                 });
                                           } else if (snapshot.hasError) {

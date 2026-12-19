@@ -30,8 +30,7 @@ String parseAddress(Map address, int houseNumber) {
 }
 
 class BusinessLocationThumbnail extends StatefulWidget {
-  const BusinessLocationThumbnail(
-      {required this.locationId, super.key});
+  const BusinessLocationThumbnail({required this.locationId, super.key});
   final String locationId;
 
   @override

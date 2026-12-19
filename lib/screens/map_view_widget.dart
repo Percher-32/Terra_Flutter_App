@@ -57,11 +57,15 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late bool sourceAddedAlready;
 
+  late bool preRegisteredIcons;
+
   late final DraggableScrollableController sheetController;
 
   late ScrollController innerSheetController;
 
   late bool userIconZoomedIn;
+
+  late bool focusedOnMarker;
 
   late bool mapReady;
 
@@ -77,6 +81,9 @@ class _MapSearchViewState extends State<MapSearchView>
     userSourceAdded = false;
     userIconZoomedIn = false;
     _lockCamera = false;
+    preRegisteredIcons = false;
+    focusedOnMarker = false;
+
     cameraIsAtUserLocation = ValueNotifier(false);
     sheetController = DraggableScrollableController();
     innerSheetController = ScrollController();
@@ -84,22 +91,47 @@ class _MapSearchViewState extends State<MapSearchView>
 
     super.initState();
 
+    if (SearchServices.locationTextController.text == "Current Location") {
+      SearchServices.setLocationToPhysicalLocation().then((result) {});
+    }
+
     mapReady = false;
 
-    SearchPageGlobals.runSearchTrigger.addListener(() async {
-      if (!mapReady) return;
-      await SearchPageGlobals.runSearchApiCall();
-      SearchPageGlobals.reloadUserPosition();
-      await _updateBusinessIconPotisions();
-    });
+    SearchPageGlobals.runSearchTrigger.addListener(_onSearchTriggered);
 
-    SearchPageGlobals.reloadUserPositionTrigger.addListener(() async {
-      if (!mapReady) return;
-      await _updateUserPointPosition(UserService.userLocation);
-    });
+    SearchPageGlobals.reloadUserPositionTrigger
+        .addListener(_onUserUpdateTriggered);
 
     initComplete = true;
     SearchPageGlobals.isLoading.value = false;
+  }
+
+  Future<void> _onUserUpdateTriggered() async {
+    if (!mapReady) return;
+    await _updateUserPointPosition(UserService.userLocation);
+  }
+
+  Future<void> _onSearchTriggered() async {
+    if (!mapReady || !mounted) return;
+
+    await SearchPageGlobals.runSearchApiCall();
+    if (!mounted) return;
+
+    SearchPageGlobals.reloadUserPosition();
+    await _updateBusinessIconPotisions();
+    if (!mounted) return;
+
+
+
+    // await SearchPageGlobals.mapController?.animateCamera( map_gl.CameraUpdate.points( points,  padding: const EdgeInsets.all(48), maxZoom: 16, ),
+    //  animation: const map_gl.CameraAnimation.ease(duration: Duration(milliseconds: 500)), );
+
+    SearchPageGlobals.changeMapLocation(
+        SearchPageGlobals.miniBusinessLocations.value.isNotEmpty
+            ? SearchPageGlobals.miniBusinessLocations.value[0].location
+            : UserService.userLocation,
+        duration: const Duration(seconds: 2),
+        zoom: 12);
   }
 
   GlobalKey _keyFor(String locationId) {
@@ -198,6 +230,8 @@ class _MapSearchViewState extends State<MapSearchView>
 
   @override
   void dispose() {
+    SearchPageGlobals.runSearchTrigger.removeListener(_onSearchTriggered);
+    SearchPageGlobals.runSearchTrigger.removeListener(_onUserUpdateTriggered);
     mapReady = false;
     sheetController.dispose();
     super.dispose();
@@ -281,49 +315,103 @@ class _MapSearchViewState extends State<MapSearchView>
     });
   }
 
-  ///* Register an Icon with a string using location_id
-  Future<void> addIconMiniBusinessToMap(
-      MiniBusinessLocation miniBusinessLocation, int index,{bool selected = false}) async {
-    try {
+  String _getIconIdForType(
+      {required int type, required bool verified, bool alt = false}) {
+    if (!alt && verified) {
+      return "BUSINESSMARKER$type";
+    } else if (!alt && !verified) {
+      return "BUSINESSMARKER${type}UNVERIF";
+    } else if (alt && verified) {
+      return "BUSINESSMARKER${type}ALT";
+    } else {
+      return "BUSINESSMARKER${type}ALTUNVERIF";
+    }
+  }
+
+  String _getIconIdForMiniBusinessLocation(
+      MiniBusinessLocation miniBusinessLocation) {
+    return _getIconIdForType(
+        type: miniBusinessLocation.type,
+        verified: miniBusinessLocation.verified,
+        alt: SearchPageGlobals.chosenBusinessLocation?.locationId ==
+            miniBusinessLocation.locationId);
+  }
+
+  ///* Pre register all the combinations for types
+  Future<void> preRegisterAllIconImages() async {
+    if (!mounted ||
+        SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
+        !mapReady) {
+      return;
+    }
+
+    if (preRegisteredIcons) return;
+    for (int? type in businessTypeLookup.keys) {
+      if (type == null) {
+        continue;
+      }
       if (!mounted ||
           SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
           !mapReady) {
-        SearchPageGlobals.businessMarkerIconCache.clear();
         return;
       }
 
-      final int businessIconCacheKey = miniBusinessLocation.type;
-
-      if (SearchPageGlobals.businessMarkerIconCache
-              .containsKey(businessIconCacheKey) &&
-          NextfindDebugOptions.cacheBusinessMarkerIcons) {
-
-
-        //Gets the record containing both the main and the alt lists
-        final widgetLists =
-            SearchPageGlobals.businessMarkerIconCache[businessIconCacheKey]!;
-
-
-        await SearchPageGlobals.mapController
-            ?.addImage("BUSINESSMARKERICON_INDEX:$index", selected ? widgetLists.alt : widgetLists.main);
-      } else {
-        final Uint8List? mainBusinessMarker = (await loadAndRegisterWidgetIcon(
-            context,
-            BusinessMarker(
-                miniBusinessLocation: miniBusinessLocation, index: index),
-            "BUSINESSMARKERICON_INDEX:$index"));
-
-        if (!mounted ||
-            SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
-            !mapReady ||
-            businessMarker == null) {
-          SearchPageGlobals.businessMarkerIconCache.clear();
-          return;
-        }
-        SearchPageGlobals.businessMarkerIconCache[businessIconCacheKey] =
-            businessMarker;
+      //LOAD THE BASE ICON
+      await loadAndRegisterWidgetIcon(
+          context,
+          BusinessMarker(
+            businessType: type,
+            verified: true,
+            alt: false,
+          ),
+          _getIconIdForType(type: type, verified: true));
+      if (!mounted ||
+          SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
+          !mapReady) {
+        return;
       }
-    } finally {}
+
+      //LOAD THE UNVERIF ICON
+      await loadAndRegisterWidgetIcon(
+          context,
+          BusinessMarker(
+            businessType: type,
+            verified: false,
+            alt: false,
+          ),
+          _getIconIdForType(type: type, verified: false));
+      if (!mounted ||
+          SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
+          !mapReady) {
+        return;
+      }
+
+      //LOAD THE ALT ICON
+      await loadAndRegisterWidgetIcon(
+          context,
+          BusinessMarker(
+            businessType: type,
+            verified: true,
+            alt: true,
+          ),
+          _getIconIdForType(type: type, verified: true, alt: true));
+      if (!mounted ||
+          SearchPageGlobals.mapMode.value == MainSearchPageMode.list ||
+          !mapReady) {
+        return;
+      }
+
+      //LOAD THE ALT & UNVERIF ICON
+      await loadAndRegisterWidgetIcon(
+          context,
+          BusinessMarker(
+            businessType: type,
+            verified: false,
+            alt: true,
+          ),
+          _getIconIdForType(type: type, verified: false, alt: true));
+    }
+    preRegisteredIcons = true;
   }
 
   ///* This function removes all the previous icons and adds new ones.
@@ -338,8 +426,11 @@ class _MapSearchViewState extends State<MapSearchView>
     List<Map> features = [];
     final miniBusinessLocations = SearchPageGlobals.miniBusinessLocations.value;
 
+    await preRegisterAllIconImages();
     for (MiniBusinessLocation miniBusinessLocation in miniBusinessLocations) {
-      await addIconMiniBusinessToMap(miniBusinessLocation, index);
+      final String iconId =
+          _getIconIdForMiniBusinessLocation(miniBusinessLocation);
+
       final feature = {
         "type": "Feature",
         "geometry": {
@@ -350,7 +441,7 @@ class _MapSearchViewState extends State<MapSearchView>
           ]
         },
         "properties": {
-          "iconId": "BUSINESSMARKERICON_INDEX:$index",
+          "iconId": iconId,
           "rating": miniBusinessLocation.averageRating!.toStringAsFixed(1),
           "numRatings": miniBusinessLocation.numRatings,
           "name": miniBusinessLocation.name,
@@ -522,15 +613,17 @@ class _MapSearchViewState extends State<MapSearchView>
           SearchPageGlobals.miniBusinessLocations.value[chosenIndex];
 
       SearchPageGlobals.setChosenBusinessLocation(selectedMiniBusinessLocation);
-      await sheetController.animateTo(0.45,
-          duration: Duration(milliseconds: 200), curve: Curves.easeOut);
+      focusedOnMarker = true;
+      await _updateBusinessIconPotisions();
+      // await sheetController.animateTo(0.45,
+      //     duration: Duration(milliseconds: 200), curve: Curves.easeOut);
 
-      await innerSheetController.animateTo(
-          ((SearchPageGlobals.businessThumbnailOffsets[
-                  selectedMiniBusinessLocation.locationId]) ??
-              0),
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut);
+      // await innerSheetController.animateTo(
+      //     ((SearchPageGlobals.businessThumbnailOffsets[
+      //             selectedMiniBusinessLocation.locationId]) ??
+      //         0),
+      //     duration: const Duration(milliseconds: 200),
+      //     curve: Curves.easeOut);
     }
   }
 
@@ -572,10 +665,10 @@ class _MapSearchViewState extends State<MapSearchView>
           zoom: 16,
         ),
         trackCameraPosition: true,
-        compassEnabled: true,
+        compassEnabled: false,
         compassViewPosition: map_gl.CompassViewPosition.topRight,
         // Uses a Point(x, y) for margins instead of EdgeInsets
-        compassViewMargins: Point(16.0, 100.0),
+        compassViewMargins: const Point(16.0, 100.0),
 
         scrollGesturesEnabled: !_lockCamera,
         zoomGesturesEnabled: !_lockCamera,
@@ -586,6 +679,10 @@ class _MapSearchViewState extends State<MapSearchView>
           if (reason == map_gl.CameraMoveReason.gesture) {
             cameraIsAtUserLocation.value = false;
             userIconZoomedIn = false;
+            if (focusedOnMarker) {
+              SearchPageGlobals.chosenBusinessLocation = null;
+              await _updateBusinessIconPotisions();
+            }
             await innerSheetController.animateTo(
               0,
               duration: const Duration(milliseconds: 100),
@@ -654,7 +751,7 @@ class _MapSearchViewState extends State<MapSearchView>
                         SearchPageGlobals.changeMapLocation(
                             UserService.userLocation,
                             duration: Duration(seconds: 1),
-                            zoom: 11);
+                            zoom: 13);
                       } else {
                         userIconZoomedIn = true;
                         SearchPageGlobals.changeMapLocation(
@@ -919,24 +1016,21 @@ class _MapSearchViewState extends State<MapSearchView>
 class BusinessMarker extends StatelessWidget {
   const BusinessMarker({
     super.key,
-    required this.miniBusinessLocation,
-    required this.index,
+    required this.businessType,
+    required this.verified,
     this.alt = false,
   });
 
-  final MiniBusinessLocation miniBusinessLocation;
-  final int index;
+  final int businessType;
+  final bool verified;
   final bool alt;
 
   @override
   Widget build(BuildContext context) {
-    String iconPath = (alt ? businessIconLookupAlt[miniBusinessLocation.type] : businessIconLookup[miniBusinessLocation.type]) ??
+    String iconPath = (alt
+            ? businessIconLookupAlt[businessType]
+            : businessIconLookup[businessType]) ??
         "assets/icons/svg_logo.png";
-    bool verified = miniBusinessLocation.verified;
-
-    if (miniBusinessLocation.averageRating != null) {
-      ratingtext = miniBusinessLocation.averageRating!.toStringAsFixed(1);
-    }
 
     Widget veriBadge = verified
         ? const SizedBox.shrink()
@@ -960,12 +1054,10 @@ class BusinessMarker extends StatelessWidget {
                   cacheWidth: 64,
                   cacheHeight: 64,
                 )),
-
             Positioned(left: 32 - 8, bottom: 0, child: veriBadge),
           ],
         ));
 
     return businessMarkerMain;
   }
-
 }

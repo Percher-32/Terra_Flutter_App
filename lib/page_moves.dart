@@ -34,11 +34,11 @@ void showErrorMessage(BuildContext context, dynamic message) {
 }
 
 void goToSearchPage(BuildContext context) {
-  SearchPageGlobals.reloadUserPosition();
-  SearchPageGlobals.reloadMap();
+  if (SearchServices.locationTextController.text == "Current Location") {
+    SearchServices.setLocationToPhysicalLocation().then((result) {});
+  }
   context.go("/search/map");
-  SearchPageGlobals.changeMapLocation(UserService.userLocation,
-      duration: Duration(seconds: 2));
+  SearchPageGlobals.reloadMap();
 }
 
 // Global route observer to track page visibility
@@ -169,13 +169,14 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
       key: state.pageKey,
       child: Material(
         color: Colors.transparent,
-        child: FullScreenSearchWidget(tag: state.pathParameters["tag"]!),
+        child: FullScreenSearchWidget(
+            tag: state.pathParameters["tag"]!,
+            startOn: state.uri.queryParameters["startOn"]),
       ),
       opaque: false,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         var slideAnimation = Tween<Offset>(
-          begin:
-              const Offset(0.0, 0.05), // Starts just slightly lower (5% down)
+          begin: const Offset(0.0, 0.05),
           end: Offset.zero,
         ).animate(CurvedAnimation(
           parent: animation,

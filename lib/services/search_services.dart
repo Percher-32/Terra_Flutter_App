@@ -33,8 +33,6 @@ class SearchPageGlobals {
   static final ValueNotifier<List<MiniBusinessLocation>> miniBusinessLocations =
       ValueNotifier([]);
 
-  static final Map<int, ({Uint8List main,Uint8List alt })> businessMarkerIconCache = {};
-
   static bool hasWifi = false;
 
   static MiniBusinessLocation? chosenBusinessLocation;
@@ -64,11 +62,11 @@ class SearchPageGlobals {
     mapMode.value = MainSearchPageMode.thumbnail;
     changeMapLocation(miniBusinessLocation.location);
   }
-
+  
   static void reloadMap() {
     runSearchTrigger.value = !runSearchTrigger.value;
   }
-
+  
   static void reloadUserPosition() {
     reloadUserPositionTrigger.value = !reloadUserPositionTrigger.value;
   }
@@ -119,7 +117,7 @@ class SearchPageGlobals {
 
 class SearchServices {
   static ValueNotifier<bool> isMetric = ValueNotifier(false);
-  static List<String> businessSearches = [];
+  static Set<String> businessSearches = {};
   static List<LocationSuggestion> locationSearches = [];
 
   static int sortingByIndex = 1;
@@ -161,6 +159,7 @@ class SearchServices {
     }
     UserService.userLocation = deviceLocation;
     chosenSuggestion = null;
+    SearchPageGlobals.reloadUserPosition();
   }
 
   static void addBusinessSearch(String query) {
@@ -200,7 +199,7 @@ class SearchServices {
       final r1 = fuzz.ratio(lowerQuery, name); // strict
       final r2 = fuzz.partialRatio(lowerQuery, name); // forgiving
 
-      final score = query.isEmpty ? 100 : ((r1 * 0.3) + (r2 * 0.7)).round();
+      final score = ((r1 * 0.3) + (r2 * 0.7)).round();
 
       return {"type": "tag", "item": tag, "score": score};
     }).toList();
@@ -395,57 +394,77 @@ class _MySearchBarState extends State<MySearchBar> with RouteAware {
             child: ValueListenableBuilder(
                 valueListenable: SearchServices.searchBarController,
                 builder: (_, __, ___) {
-                  final Widget widgetOnViewBar =
-                      SearchServices.searchBarController.text.isEmpty &&
-                              SearchServices.locationTextController.text.isEmpty
-                          ? const Row(children: [
-                              Icon(
-                                Icons.search,
-                                size: 25,
-                              ),
-                              SizedBox(width: 5),
-                              Flexible(
-                                  child: MyText(
-                                "type of business, business name , business specialty",
-                                size: 15,
-                                color: AppColors.deselected,
-                                overflow: TextOverflow.ellipsis,
-                                maxlines: 1,
-                                textAlign: TextAlign.left,
-                              )),
-                              SizedBox(width: 10),
-                            ])
-                          : Row(children: [
-                              const Icon(
-                                Icons.search,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                  child: MyText(
-                                SearchServices.searchBarController.text,
-                                size: 15,
-                                color: AppColors.text,
-                                overflow: TextOverflow.ellipsis,
-                                maxlines: 1,
-                                textAlign: TextAlign.left,
-                              )),
-                              // Flexible(child: SizedBox(width: 100)),
-                              const SizedBox(width: 20),
+                  final Widget widgetOnViewBar = SearchServices
+                              .searchBarController.text.isEmpty &&
+                          SearchServices.locationTextController.text.isEmpty
+                      ? const Row(children: [
+                          Icon(
+                            Icons.search,
+                            size: 25,
+                          ),
+                          SizedBox(width: 5),
+                          Flexible(
+                              child: MyText(
+                            "type of business, business name , business specialty",
+                            size: 15,
+                            color: AppColors.deselected,
+                            overflow: TextOverflow.ellipsis,
+                            maxlines: 1,
+                            textAlign: TextAlign.left,
+                          )),
+                          SizedBox(width: 10),
+                        ])
+                      : Row(children: [
+                          const Icon(
+                            Icons.search,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 5),
+                          SearchServices.searchBarController.text == ""
+                              ? SizedBox()
+                              : Flexible(
+                                  child: GestureDetector(
+                                      onTap: () {
+                                        context.push(Uri(
+                                            path:
+                                                '/search/initial/${widget.tag}',
+                                            queryParameters: {
+                                              'startOn': "query"
+                                            }).toString());
+                                      },
+                                      child: MyText(
+                                        SearchServices.searchBarController.text,
+                                        size: 15,
+                                        color: AppColors.text,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxlines: 1,
+                                        textAlign: TextAlign.left,
+                                      ))),
+                          // Flexible(child: SizedBox(width: 100)),
+                          SearchServices.searchBarController.text == ""
+                              ? SizedBox()
+                              : const SizedBox(width: 20),
 
-                              Expanded(
-                                // flex: 2,
-                                child: MyText(
-                                  SearchServices.locationTextController.text,
-                                  size: 15,
-                                  color: AppColors.deselected,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxlines: 1,
-                                  textAlign: TextAlign.left,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                            ]);
+                          Expanded(
+                              // flex: 2,
+                              child: GestureDetector(
+                            onTap: () {
+                              context.push(Uri(
+                                      path: '/search/initial/${widget.tag}',
+                                      queryParameters: {'startOn': "location"})
+                                  .toString());
+                            },
+                            child: MyText(
+                              SearchServices.locationTextController.text,
+                              size: 15,
+                              color: AppColors.deselected,
+                              overflow: TextOverflow.ellipsis,
+                              maxlines: 1,
+                              textAlign: TextAlign.left,
+                            ),
+                          )),
+                          const SizedBox(width: 10),
+                        ]);
 
                   return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),

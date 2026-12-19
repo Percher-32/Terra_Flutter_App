@@ -7,7 +7,8 @@ import 'package:nextfind/page_moves.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 
-void main() {  HttpOverrides.global = MyHttpOverrides();
+void main() {
+  HttpOverrides.global = MyHttpOverrides();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor:
         Colors.transparent, // Makes status bar background transparent
@@ -29,9 +30,17 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Next Find',
-      
 
       theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        textSelectionTheme: TextSelectionThemeData(
+          // Highlight fill behind selected text (often semi-transparent)
+          selectionColor: AppColors.secondaryText.withValues(alpha: 0.4),
+          // Teardrop / drag handles
+          selectionHandleColor: AppColors.highlightText,
+          // Blinking cursor color
+          cursorColor: AppColors.highlightText,
+        ),
         primaryColor: AppColors.primary,
         scaffoldBackgroundColor: AppColors.background,
         fontFamily: 'Montserrat',
