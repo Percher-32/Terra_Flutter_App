@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nextfind/models/rating_models.dart';
 import 'package:nextfind/services/rating_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
@@ -28,7 +28,7 @@ class _ReviewBlockState extends State<ReviewBlock> {
       builder: (BuildContext context, AsyncSnapshot<Rating> snapshot) {
         if (snapshot.hasData) {
           final rating = snapshot.data!;
-          return MyText(rating.review??"NO REV");
+          return MyText(rating.review ?? "NO REV");
         } else if (snapshot.hasError) {
           return const SizedBox();
         } else {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as map_gl;
 import 'package:nextfind/helpers/debug_options.dart';
+import 'package:nextfind/screens/homepage.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/business_widgets.dart';
@@ -106,6 +107,49 @@ class _MapSearchViewState extends State<MapSearchView>
     SearchPageGlobals.isLoading.value = false;
   }
 
+  Future<void> _showPoints(List<List<double>> points,
+      {Duration duration = const Duration(milliseconds: 450)}) async {
+    if (!mapReady) return;
+
+    if (points.length == 1) {
+      await SearchPageGlobals.mapController?.animateCamera(
+        map_gl.CameraUpdate.newLatLngZoom(
+            map_gl.LatLng(points.first[0], points.first[1]), 14),
+        duration: const Duration(milliseconds: 400),
+      );
+      return;
+    }
+
+    double minLat = points.first[0];
+    double maxLat = points.first[0];
+    double minLng = points.first[1];
+    double maxLng = points.first[1];
+
+    for (List<double> point in points) {
+      if (point[0] < minLat) minLat = point[0];
+      if (point[0] > maxLat) maxLat = point[0];
+      if (point[1] < minLng) minLng = point[1];
+      if (point[1] > maxLng) maxLng = point[1];
+    }
+
+    final bounds = map_gl.LatLngBounds(
+      southwest: map_gl.LatLng(minLat, minLng),
+      northeast: map_gl.LatLng(maxLat, maxLng),
+    );
+
+    if (!mapReady) return;
+    await SearchPageGlobals.mapController?.animateCamera(
+      map_gl.CameraUpdate.newLatLngBounds(
+        bounds,
+        left: 48,
+        top: 80,
+        right: 48,
+        bottom: 48,
+      ),
+      duration: duration,
+    );
+  }
+
   Future<void> _onUserUpdateTriggered() async {
     if (!mapReady) return;
     await _updateUserPointPosition(UserService.userLocation);
@@ -121,17 +165,19 @@ class _MapSearchViewState extends State<MapSearchView>
     await _updateBusinessIconPotisions();
     if (!mounted) return;
 
+    await _showPoints(
+      SearchPageGlobals.miniBusinessLocations.value
+          .map((miniBusinessLocation) => miniBusinessLocation.location)
+          .toList(),
+      duration: const Duration(seconds: 2),
+    );
 
-
-    // await SearchPageGlobals.mapController?.animateCamera( map_gl.CameraUpdate.points( points,  padding: const EdgeInsets.all(48), maxZoom: 16, ),
-    //  animation: const map_gl.CameraAnimation.ease(duration: Duration(milliseconds: 500)), );
-
-    SearchPageGlobals.changeMapLocation(
-        SearchPageGlobals.miniBusinessLocations.value.isNotEmpty
-            ? SearchPageGlobals.miniBusinessLocations.value[0].location
-            : UserService.userLocation,
-        duration: const Duration(seconds: 2),
-        zoom: 12);
+    // SearchPageGlobals.changeMapLocation(
+    //     SearchPageGlobals.miniBusinessLocations.value.isNotEmpty
+    //         ? SearchPageGlobals.miniBusinessLocations.value[0].location
+    //         : UserService.userLocation,
+    //     duration: const Duration(seconds: 2),
+    //     zoom: 12);
   }
 
   GlobalKey _keyFor(String locationId) {
@@ -459,6 +505,9 @@ class _MapSearchViewState extends State<MapSearchView>
     if (sourceAddedAlready && !NextfindDebugOptions.remakeMapLibreLayer) {
       await SearchPageGlobals.mapController!
           .setGeoJsonSource("business_markers_source", geoJsonData);
+      await SearchPageGlobals.mapController!
+          .setGeoJsonSource("business_markers_source_mini_icons", geoJsonData);
+
       SearchPageGlobals.isLoading.value = false;
     } else {
       await loadAndRegisterWidgetIcon(
@@ -661,7 +710,7 @@ class _MapSearchViewState extends State<MapSearchView>
                     )
                   : map_gl.LatLng(
                       UserService.userLocation[0], UserService.userLocation[1]),
-          tilt: 60,
+          tilt: 0,
           zoom: 16,
         ),
         trackCameraPosition: true,
@@ -675,13 +724,13 @@ class _MapSearchViewState extends State<MapSearchView>
         rotateGesturesEnabled: !_lockCamera,
         tiltGesturesEnabled: !_lockCamera,
         onCameraMoveStarted: (reason) async {
-          reason;
           if (reason == map_gl.CameraMoveReason.gesture) {
             cameraIsAtUserLocation.value = false;
             userIconZoomedIn = false;
             if (focusedOnMarker) {
               SearchPageGlobals.chosenBusinessLocation = null;
               await _updateBusinessIconPotisions();
+              focusedOnMarker = false;
             }
             await innerSheetController.animateTo(
               0,
@@ -723,7 +772,7 @@ class _MapSearchViewState extends State<MapSearchView>
         // compassEnabled: false,
       )),
       Positioned(
-          bottom: 80,
+          top: 130,
           right: 10,
           child: ValueListenableBuilder(
               valueListenable: cameraIsAtUserLocation,
@@ -890,7 +939,7 @@ class _MapSearchViewState extends State<MapSearchView>
                                           Opacity(
                                               opacity: 1 - eased,
                                               child: const MyText(
-                                                "Tap to Open Up List View",
+                                                "Tap to open List View",
                                                 size: 20,
                                                 textAlign: TextAlign.center,
                                                 fontWeight: FontWeight.w800,
@@ -924,7 +973,7 @@ class _MapSearchViewState extends State<MapSearchView>
             color: AppColors.background,
           ),
           SizedBox(
-              height: 130,
+              height: 110,
               width: MediaQuery.of(context).size.width,
               child: const IgnorePointer(
                 child: DecoratedBox(
@@ -934,10 +983,12 @@ class _MapSearchViewState extends State<MapSearchView>
                           end: Alignment.bottomCenter,
                           colors: [
                         AppColors.background,
+                        AppColors.background,
                         Colors.transparent,
                       ],
                           stops: [
                         0,
+                        0.3,
                         1
                       ])),
                 ),
@@ -960,7 +1011,7 @@ class _MapSearchViewState extends State<MapSearchView>
                 ((sheetController.size - 0.5) * 2).clamp(0, 1).toDouble();
             final double eased = fadeValue;
             return Positioned(
-              bottom: eased * 50,
+              bottom: eased * 30,
               child: Opacity(
                   opacity: eased,
                   child: IgnorePointer(
@@ -986,15 +1037,50 @@ class _MapSearchViewState extends State<MapSearchView>
                               child: const Padding(
                                   padding: EdgeInsetsGeometry.symmetric(
                                       horizontal: 20, vertical: 10),
-                                  child: MyText("To Map")))))),
+                                  child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        MyText(
+                                          "Switch To Map View",
+                                          size: 20,
+                                          color: AppColors.paleText,
+                                        ),
+                                        SizedBox(width: 10),
+                                        Icon(
+                                          Icons.map_rounded,
+                                          size: 30,
+                                          color: AppColors.paleText,
+                                        )
+                                      ])))))),
             );
+          }),
+      ListenableBuilder(
+          listenable: sheetController,
+          builder: (BuildContext context, __) {
+            if (!sheetController.isAttached) {
+              return SizedBox();
+            }
+
+            final double fadeValue = ((1 - (sheetController.size + 0.5)) * 2.5)
+                .clamp(0, 1)
+                .toDouble();
+
+            final double eased = fadeValue;
+
+            return Positioned(
+                bottom: 60 +
+                    (sheetController.sizeToPixels(sheetController.size)) / 2,
+                child: Opacity(
+                  opacity: eased,
+                  child: IgnorePointer(
+                      ignoring: eased < 0.8, child: const SizedBox()),
+                ));
           }),
       ValueListenableBuilder<bool>(
         valueListenable: SearchPageGlobals.isLoading,
         builder: (_, choosing, __) {
-          if ([MainSearchPageMode.thumbnail, MainSearchPageMode.list]
-                  .contains(SearchPageGlobals.mapMode.value) ||
-              !choosing) {
+          if (!choosing) {
             return const SizedBox();
           }
 

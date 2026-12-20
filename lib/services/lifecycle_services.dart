@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import 'package:material_ui/material_ui.dart';
 
 class AppLifecycleHandler extends WidgetsBindingObserver {
   bool isPaused = false;
@@ -7,7 +6,7 @@ class AppLifecycleHandler extends WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     isPaused = state == AppLifecycleState.paused ||
-               state == AppLifecycleState.inactive;
+        state == AppLifecycleState.inactive;
   }
 }
 

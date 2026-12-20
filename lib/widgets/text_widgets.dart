@@ -1,5 +1,5 @@
 import 'package:nextfind/widgets/main_widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Heading extends StatelessWidget {
   const Heading(this.text,
@@ -155,9 +155,6 @@ class BodyText extends StatelessWidget {
     );
   }
 }
-
-
-
 
 class MyText extends StatelessWidget {
   const MyText(this.text,

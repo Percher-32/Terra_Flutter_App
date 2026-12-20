@@ -1,6 +1,6 @@
 // import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:persistent_header_adaptive/persistent_header_adaptive.dart';
 import 'package:nextfind/services/business_services.dart';
@@ -697,7 +697,7 @@ class ReviewsPageWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     //! Replace this with an api call for the business's ratings
-      return Container(
+    return Container(
       height: 500,
       color: AppColors.background,
     );

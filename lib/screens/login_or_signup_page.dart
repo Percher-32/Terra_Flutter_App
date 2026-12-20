@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nextfind/services/auth_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
@@ -146,8 +146,7 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
 
-        context.go("/home");
-
+    context.go("/home");
   }
 
   @override

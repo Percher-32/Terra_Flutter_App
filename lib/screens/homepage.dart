@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nextfind/helpers/networking.dart';
 import 'package:nextfind/helpers/debug_options.dart';
 import 'package:nextfind/helpers/logger.dart';
@@ -54,7 +54,6 @@ class _HomePageState extends State<HomePage> {
     List<MiniBusinessLocation>? nearbyBusinesses =
         await BusinessService.getNearbyBusinesses(
             location: UserService.userLocation, sort: "RAT", maxdist: 500);
-
 
     final trendingMiniBusLocations =
         await BusinessService.getTrendingBusinesses();

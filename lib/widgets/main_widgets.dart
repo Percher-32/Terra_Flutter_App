@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nextfind/helpers/conversions.dart';
 import 'package:nextfind/helpers/debug_options.dart';
 import 'package:nextfind/helpers/networking.dart';

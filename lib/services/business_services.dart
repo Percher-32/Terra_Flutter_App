@@ -1,7 +1,7 @@
 import 'package:nextfind/models/business_models.dart';
 import 'package:nextfind/helpers/networking.dart';
 import 'package:nextfind/helpers/logger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
 
@@ -78,7 +78,7 @@ class BusinessService {
     }
   }
 
-  //* Mini/Full Location Functions
+  //* This adds a miniBusinessLocation to the cache
   static MiniBusinessLocation? addBusinessLocationMini(
       Map<String, dynamic> locationData) {
     try {
@@ -154,8 +154,7 @@ class BusinessService {
     List data;
 
     if (NextfindDebugOptions.useTestTrendingData) {
-      data = 
-      await Loadfiles.loadJsonFile(
+      data = await Loadfiles.loadJsonFile(
           "assets/testdata/trending_businesses_data.json");
     } else {
       final response = await Networking.apiGet("homepage/trending",

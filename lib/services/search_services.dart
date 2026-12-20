@@ -2,6 +2,8 @@ import 'package:nextfind/helpers/location.dart';
 import 'package:nextfind/models/tag_models.dart';
 import 'package:rapidfuzz/rapidfuzz.dart' as fuzz;
 import 'package:flutter/material.dart';
+import 'dart:math';
+
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/device_services.dart';
@@ -12,7 +14,6 @@ import 'package:nextfind/models/business_models.dart';
 import 'package:nextfind/screens/searchpage.dart';
 import 'package:nextfind/page_moves.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as map_gl;
-import 'dart:typed_data';
 import 'package:go_router/go_router.dart';
 
 enum MainSearchPageMode { map, list, choosing, thumbnail }
@@ -62,11 +63,11 @@ class SearchPageGlobals {
     mapMode.value = MainSearchPageMode.thumbnail;
     changeMapLocation(miniBusinessLocation.location);
   }
-  
+
   static void reloadMap() {
     runSearchTrigger.value = !runSearchTrigger.value;
   }
-  
+
   static void reloadUserPosition() {
     reloadUserPositionTrigger.value = !reloadUserPositionTrigger.value;
   }
@@ -94,11 +95,15 @@ class SearchPageGlobals {
   }
 
   static Future<void> runSearchApiCall() async {
-    // await Future.delayed(const Duration(seconds: 1));
+    isLoading.value = true;
+    await Future.delayed(const Duration(seconds: 1));
 
     hasWifi = await Networking.isOnline();
 
-    final values = (await BusinessService.getNearbyBusinesses(
+    final random = Random();
+
+    List<MiniBusinessLocation> values =
+        (await BusinessService.getNearbyBusinesses(
       location: UserService.userLocation,
       query: SearchServices.searchBarController.text,
       maxdist: SearchServices.searchRadius,
@@ -107,11 +112,14 @@ class SearchPageGlobals {
 
     values.shuffle();
 
+    values = values.sublist(0, random.nextInt(values.length));
+
     miniBusinessLocations.value = values;
 
     if (SearchPageGlobals.cachedBusinessWidgetHeight != null) {
       _reloadOffsets();
     }
+    isLoading.value = false;
   }
 }
 

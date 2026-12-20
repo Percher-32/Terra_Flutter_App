@@ -1,7 +1,7 @@
-
 import 'package:latlong2/latlong.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/services/search_services.dart';
+import 'dart:math';
 
 class BusinessLocation {
   BusinessLocation({
@@ -47,15 +47,16 @@ class BusinessLocation {
   final int buildingNumber;
   final List<int> tags;
 
-
   List<String> imagePaths;
 
-    double getDistanceFromUser(){
+  double getDistanceFromUser() {
     const distance = const Distance();
 
-    return distance(LatLng(UserService.userLocation[0],UserService.userLocation[1] ),LatLng(location[0],location[1] )) * (SearchServices.isMetric.value ? 1 : 1/ 1.60934);
+    return distance(
+            LatLng(UserService.userLocation[0], UserService.userLocation[1]),
+            LatLng(location[0], location[1])) *
+        (SearchServices.isMetric.value ? 1 : 1 / 1.60934);
   }
-
 
   factory BusinessLocation.fromJson(Map<String, dynamic> json) {
     return BusinessLocation(
@@ -63,8 +64,7 @@ class BusinessLocation {
         businessId: json["business_id"],
         name: json["business_name"],
         type: json["primary_type"],
-      tags: List<int>.from(json["tags"]),
-
+        tags: List<int>.from(json["tags"]),
         buildingNumber: json["building_number"],
         location: json["location"],
         address: json["address"],
@@ -154,20 +154,27 @@ class MiniBusinessLocation {
       buildingNumber,
       tags);
 
-
-  double getDistanceFromUser(){
+  double getDistanceFromUser() {
     const distance = const Distance();
 
-    return distance(LatLng(UserService.userLocation[0],UserService.userLocation[1] ),LatLng(location[0],location[1] ));
+    return distance(
+        LatLng(UserService.userLocation[0], UserService.userLocation[1]),
+        LatLng(location[0], location[1]));
   }
 
   factory MiniBusinessLocation.fromJson(Map<String, dynamic> json) {
+    List<double> location =
+        List<double>.from(json["business_location_location"]);
+    final random = Random();
+    location[0] += random.nextDouble() / 3;
+    location[1] += random.nextDouble() / 3;
+
     return MiniBusinessLocation(
       locationId: json["business_location_id"],
       businessId: json["business_id"],
       name: json["business_name"],
       type: json["primary_type"],
-      location: List<double>.from(json["business_location_location"]),
+      location: location,
       tags: List<int>.from(json["tags"]),
       address: json["address"],
       verified: json["verified"],
