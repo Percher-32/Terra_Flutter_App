@@ -68,6 +68,8 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late bool focusedOnMarker;
 
+  late ValueNotifier<bool> canDoReSearch;
+
   late bool mapReady;
 
   late final Map<String, GlobalKey> thumbnailKeys;
@@ -80,6 +82,7 @@ class _MapSearchViewState extends State<MapSearchView>
     mapReady = false;
     sourceAddedAlready = false;
     userSourceAdded = false;
+    canDoReSearch = ValueNotifier(false);
     userIconZoomedIn = false;
     _lockCamera = false;
     preRegisteredIcons = false;
@@ -157,7 +160,7 @@ class _MapSearchViewState extends State<MapSearchView>
 
   Future<void> _onSearchTriggered() async {
     if (!mapReady || !mounted) return;
-
+    canDoReSearch.value = false;
     await SearchPageGlobals.runSearchApiCall();
     if (!mounted) return;
 
@@ -320,12 +323,11 @@ class _MapSearchViewState extends State<MapSearchView>
             width: 11,
             height: 11,
             decoration: BoxDecoration(
-              color:
-                  AppColors.primary, // The background/fill color of the circle
+              color: AppColors.primary,
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white, // The color of the outline
-                width: 1.5, // The thickness of the outline
+                color: Colors.white,
+                width: 1.5,
               ),
             ),
           ),
@@ -510,13 +512,15 @@ class _MapSearchViewState extends State<MapSearchView>
 
       SearchPageGlobals.isLoading.value = false;
     } else {
+      if (!mounted) return;
       await loadAndRegisterWidgetIcon(
           context,
           Container(
             decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20), color: AppColors.text),
-            width: 10,
-            height: 10,
+                borderRadius: BorderRadius.circular(20),
+                color: AppColors.redHighlight),
+            width: 20,
+            height: 20,
           ),
           "mini_icon");
 
@@ -554,6 +558,8 @@ class _MapSearchViewState extends State<MapSearchView>
       } else {
         await SearchPageGlobals.mapController!
             .setGeoJsonSource("business_markers_source", geoJsonData);
+        await SearchPageGlobals.mapController!.setGeoJsonSource(
+            "business_markers_source_mini_icons", geoJsonData);
       }
     }
 
@@ -610,10 +616,7 @@ class _MapSearchViewState extends State<MapSearchView>
           textOffset: [1.2, 0.5],
           textFont: ['Open Sans Bold', 'Arial Unicode MS Regular'],
           textColor: AppColors.text.toHexStringRGB(),
-          iconImage: [
-            'get',
-            'iconId'
-          ], // 3. Tells it to read the 'id' property from your GeoJSON
+          iconImage: ['get', 'iconId'],
           iconSize: kIsWeb ? 1.2 / 2 : 1.2, // 4. Size scaling
           textAllowOverlap: true,
           symbolSortKey: ['get', 'index'],
@@ -685,6 +688,7 @@ class _MapSearchViewState extends State<MapSearchView>
     fullScreenHeight ??= View.of(context).physicalSize.height /
         View.of(context).devicePixelRatio;
     final double screenHeight = MediaQuery.of(context).size.height;
+    final double screenWidth = MediaQuery.of(context).size.height;
     const double targetPixels = 80.0;
     final double exactFraction = targetPixels / screenHeight;
 
@@ -726,6 +730,7 @@ class _MapSearchViewState extends State<MapSearchView>
         onCameraMoveStarted: (reason) async {
           if (reason == map_gl.CameraMoveReason.gesture) {
             cameraIsAtUserLocation.value = false;
+            canDoReSearch.value = true;
             userIconZoomedIn = false;
             if (focusedOnMarker) {
               SearchPageGlobals.chosenBusinessLocation = null;
@@ -772,7 +777,7 @@ class _MapSearchViewState extends State<MapSearchView>
         // compassEnabled: false,
       )),
       Positioned(
-          top: 130,
+          top: 110,
           right: 10,
           child: ValueListenableBuilder(
               valueListenable: cameraIsAtUserLocation,
@@ -782,13 +787,13 @@ class _MapSearchViewState extends State<MapSearchView>
                   icon = Icons.my_location_rounded;
                 }
                 return IconButton(
-                  icon: Icon(icon, size: 35),
+                  icon: Icon(icon, size: 25, applyTextScaling: true),
                   color: AppColors.text,
                   highlightColor: AppColors.leveled,
                   splashColor: AppColors.leveled,
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: EdgeInsets.all(10),
+                    backgroundColor: AppColors.barelyLeveled,
+                    padding: const EdgeInsets.all(10),
 
                     foregroundColor:
                         AppColors.text, // Sets the color of the icon itself
@@ -818,6 +823,48 @@ class _MapSearchViewState extends State<MapSearchView>
                     }
                   },
                 );
+              })),
+      Positioned(
+          top: 110,
+          // right: screenWidth / 100,
+          child: ValueListenableBuilder(
+              valueListenable: canDoReSearch,
+              builder: (_, __, ___) {
+                IconData icon = Icons.location_searching_rounded;
+                if (!canDoReSearch.value) {
+                  return const SizedBox();
+                }
+                return Material(
+                    color: AppColors.barelyLeveled,
+                    borderRadius: BorderRadius.circular(10),
+                    clipBehavior: Clip.hardEdge,
+                    child: InkWell(
+                        splashColor: AppColors.primary,
+                        highlightColor: AppColors.primary,
+                        onTap: () {
+                          SearchPageGlobals.reloadMap();
+                        },
+                        child: const Padding(
+                            padding: EdgeInsetsGeometry.symmetric(
+                                horizontal: 15, vertical: 10),
+                            child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  MyText(
+                                    "Search This Area",
+                                    size: 18,
+                                    fontWeight: FontWeight(650),
+                                    color: AppColors.text,
+                                  ),
+                                  SizedBox(width: 5),
+                                  Icon(
+                                    Icons.search,
+                                    weight: 10,
+                                    fontWeight: FontWeight(600),
+                                    size: 25,
+                                    color: AppColors.text,
+                                  ),
+                                ]))));
               })),
       DraggableScrollableSheet(
         initialChildSize: exactFraction,
@@ -964,37 +1011,46 @@ class _MapSearchViewState extends State<MapSearchView>
               });
         },
       ),
-      Positioned(
-        top: 0,
-        child: Column(children: [
-          Container(
-            height: 50,
-            width: MediaQuery.of(context).size.width,
-            color: AppColors.background,
-          ),
-          SizedBox(
-              height: 110,
-              width: MediaQuery.of(context).size.width,
-              child: const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                        AppColors.background,
-                        AppColors.background,
-                        Colors.transparent,
-                      ],
-                          stops: [
-                        0,
-                        0.3,
-                        1
-                      ])),
-                ),
-              ))
-        ]),
-      ),
+      ListenableBuilder(
+          listenable: sheetController,
+          builder: (BuildContext context, __) {
+            if (!sheetController.isAttached) {
+              return SizedBox();
+            }
+            final double fadeValue =
+                ((sheetController.size - 0.5) * 2).clamp(0, 1).toDouble();
+            return Positioned(
+              top: 0,
+              child: Opacity(
+                  opacity: fadeValue,
+                  child: Column(children: [
+                    Container(
+                      height: 50,
+                      width: MediaQuery.of(context).size.width,
+                      color: AppColors.background,
+                    ),
+                    SizedBox(
+                        height: 130,
+                        width: MediaQuery.of(context).size.width,
+                        child: const IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                  AppColors.background,
+                                  Colors.transparent,
+                                ],
+                                    stops: [
+                                  0,
+                                  1
+                                ])),
+                          ),
+                        ))
+                  ])),
+            );
+          }),
       Positioned(
         top: 50,
         child: SizedBox(
