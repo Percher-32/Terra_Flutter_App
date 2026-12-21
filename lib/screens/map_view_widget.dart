@@ -538,19 +538,14 @@ class _MapSearchViewState extends State<MapSearchView>
           ['has', 'point_count']
         ],
         map_gl.SymbolLayerProperties(
-          textField: [
-            'concat',
-            ['get', 'name'],
-            "\n ",
-            ["get", "rating"],
-            " (",
-            ['get', 'numRatings'],
-            ")",
-          ],
+          textField: ['get', 'name'],
           textJustify: 'left',
           textSize: 12,
           textAnchor: 'left',
-          textOffset: [1.2, 0.5],
+          textOffset: [2.3, 0.25],
+          textHaloColor: AppColors.background.toHexStringRGB(),
+          textHaloWidth: 1.5,
+          textHaloBlur: 0.5,
           textFont: ['Open Sans Bold', 'Arial Unicode MS Regular'],
           textColor: AppColors.text.toHexStringRGB(),
           iconImage: ['get', 'iconId'],
@@ -1091,6 +1086,12 @@ class _MapSearchViewState extends State<MapSearchView>
                       ignoring: eased < 0.8, child: const SizedBox()),
                 ));
           }),
+      // const Positioned(
+      //     child: BusinessMarker(
+      //   businessType: 0,
+      //   verified: false,
+      //   alt: false,
+      // )),
       ValueListenableBuilder<bool>(
         valueListenable: isLoading,
         builder: (_, choosing, __) {
@@ -1118,16 +1119,20 @@ class BusinessMarker extends StatelessWidget {
     super.key,
     required this.businessType,
     required this.verified,
+    this.rating = 9.7,
     this.alt = false,
   });
 
   final int businessType;
   final bool verified;
   final bool alt;
+  final double rating;
 
   @override
   Widget build(BuildContext context) {
-    String iconPath = (alt
+    final myalt = !alt;
+
+    String iconPath = (myalt
             ? businessIconLookupAlt[businessType]
             : businessIconLookup[businessType]) ??
         "assets/icons/svg_logo.png";
@@ -1138,21 +1143,20 @@ class BusinessMarker extends StatelessWidget {
             width: 15, height: 15);
 
     final Widget businessMarkerMain = SizedBox(
-        width: 58 + 10,
-        height: 44 + 10,
+        width: 58 + 20,
+        height: 35,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: AlignmentGeometry.center,
           children: [
             Positioned(
-                left: 5,
-                bottom: 5,
+                left: 0,
+                bottom: 0,
                 child: Container(
-                  width: 32,
-                  height: 32,
+                  height: 30,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    color: myalt ? AppColors.primary : AppColors.redHighlight,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.25),
@@ -1162,18 +1166,25 @@ class BusinessMarker extends StatelessWidget {
                       ),
                     ],
                   ),
+                  child: Row(children: [
+                    Image.asset(
+                      iconPath,
+                      width: 30,
+                      height: 30,
+                      cacheWidth: 64,
+                      cacheHeight: 64,
+                    ),
+                    const SizedBox(width: 5),
+                    MyText(
+                      rating.toString(),
+                      size: 15,
+                      color: myalt ? AppColors.text : AppColors.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(width: 10),
+                  ]),
                 )),
-            Positioned(
-                left: 10,
-                bottom: 10,
-                child: Image.asset(
-                  iconPath,
-                  width: 32,
-                  height: 32,
-                  cacheWidth: 64,
-                  cacheHeight: 64,
-                )),
-            Positioned(left: 32 - 8 + 10, bottom: 10, child: veriBadge),
+            Positioned(left: 20, bottom: 0, child: veriBadge),
           ],
         ));
 
