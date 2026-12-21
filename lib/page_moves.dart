@@ -34,9 +34,6 @@ void showErrorMessage(BuildContext context, dynamic message) {
 }
 
 void goToSearchPage(BuildContext context) {
-  if (SearchServices.locationTextController.text == "Current Location") {
-    SearchServices.setLocationToPhysicalLocation().then((result) {});
-  }
   context.go("/search/map");
   SearchPageGlobals.reloadMap();
 }
@@ -96,9 +93,7 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
                         initialLocation: index == navigationShell.currentIndex,
                       );
 
-                      if (index == 1) {
-                        SearchPageGlobals.reloadMap();
-                      }
+                  
                     },
                     destinations: const [
                       NavigationDestination(
@@ -151,7 +146,6 @@ final GoRouter router = GoRouter(initialLocation: "/home", observers: [
             path: "/search/map",
             builder: (context, state) => const MapSearchView(),
             onExit: (context, state) {
-              // SearchPageGlobals.mapReady = false;
               return true;
             },
           )

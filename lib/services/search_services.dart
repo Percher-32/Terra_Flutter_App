@@ -29,7 +29,6 @@ class SearchPageGlobals {
   static final ValueNotifier<bool> reloadUserPositionTrigger =
       ValueNotifier(false);
 
-  static final ValueNotifier<bool> isLoading = ValueNotifier(false);
 
   static final ValueNotifier<List<MiniBusinessLocation>> miniBusinessLocations =
       ValueNotifier([]);
@@ -37,6 +36,9 @@ class SearchPageGlobals {
   static bool hasWifi = false;
 
   static MiniBusinessLocation? chosenBusinessLocation;
+
+  static List<double> searchingLocation = [51.5074 + 0.006, -0.1278];
+  static double searchRadius = 5;
 
   static map_gl.MapLibreMapController? mapController;
 
@@ -58,13 +60,41 @@ class SearchPageGlobals {
   }
 
   static void setChosenBusinessLocation(
-      MiniBusinessLocation miniBusinessLocation) {
+      MiniBusinessLocation miniBusinessLocation,
+      {double zoom = 16,
+      Duration duration = const Duration(milliseconds: 300)}) {
     chosenBusinessLocation = miniBusinessLocation;
     mapMode.value = MainSearchPageMode.thumbnail;
-    changeMapLocation(miniBusinessLocation.location);
+    changeMapLocation(miniBusinessLocation.location,
+        zoom: zoom, duration: duration);
   }
 
-  static void reloadMap() {
+  static Future<void> reloadMap(
+      {List<double>? location, double? radius}) async {
+    if (SearchServices.searchBarController.text.isEmpty) {
+      SearchServices.searchBarController.text = "All Businesses";
+      SearchServices.businessSearches.add("All Businesses");
+    }
+    if (location == null) {
+      if (SearchServices.locationTextController.text == "Current Location" ||
+          SearchServices.locationTextController.text.isEmpty) {
+        final deviceLocation = await DeviceServices.getDeviceLocation();
+        if (deviceLocation != null) {
+          UserService.userLocation = deviceLocation;
+          searchingLocation = deviceLocation;
+          SearchServices.locationTextController.text = "Current Location";
+        }
+      } else if (SearchServices.chosenSuggestion != null) {
+        searchingLocation = SearchServices.chosenSuggestion!.latLng;
+      }
+    } else {
+      searchingLocation = location;
+    }
+
+    if (radius != null) {
+      searchRadius = radius;
+    }
+
     runSearchTrigger.value = !runSearchTrigger.value;
   }
 
@@ -95,7 +125,6 @@ class SearchPageGlobals {
   }
 
   static Future<void> runSearchApiCall() async {
-    isLoading.value = true;
     await Future.delayed(const Duration(seconds: 1));
 
     hasWifi = await Networking.isOnline();
@@ -104,22 +133,21 @@ class SearchPageGlobals {
 
     List<MiniBusinessLocation> values =
         (await BusinessService.getNearbyBusinesses(
-      location: UserService.userLocation,
+      location: searchingLocation,
+      maxdist: searchRadius,
       query: SearchServices.searchBarController.text,
-      maxdist: SearchServices.searchRadius,
       type: SearchServices.categoryIndex.value,
     ))!;
 
     values.shuffle();
 
-    values = values.sublist(0, random.nextInt(values.length));
+    values = values.sublist(0, random.nextInt(values.length - 1) + 1);
 
     miniBusinessLocations.value = values;
 
     if (SearchPageGlobals.cachedBusinessWidgetHeight != null) {
       _reloadOffsets();
     }
-    isLoading.value = false;
   }
 }
 
@@ -155,19 +183,14 @@ class SearchServices {
   static void setLocationToSuggestion(LocationSuggestion suggestion) {
     SearchServices.locationTextController.text =
         "${suggestion.name}, ${suggestion.subtitle}";
-    UserService.userLocation = suggestion.latLng;
     chosenSuggestion = suggestion;
   }
 
   static Future<void> setLocationToPhysicalLocation() async {
     locationTextController.text = "Current Location";
-    final deviceLocation = await DeviceServices.getDeviceLocation();
-    if (deviceLocation == null) {
-      return;
-    }
-    UserService.userLocation = deviceLocation;
+
     chosenSuggestion = null;
-    SearchPageGlobals.reloadUserPosition();
+    // SearchPageGlobals.reloadUserPosition();
   }
 
   static void addBusinessSearch(String query) {
@@ -234,9 +257,9 @@ class SearchServices {
   static Future<int> getIndexableSearchData() async {
     //! Replace this with a cutom made API call to get the most relevant businesses
     await BusinessService.getNearbyBusinesses(
-      location: UserService.userLocation,
+      location: SearchPageGlobals.searchingLocation,
       query: SearchServices.searchBarController.text,
-      maxdist: SearchServices.searchRadius,
+      maxdist: 200,
       type: SearchServices.categoryIndex.value,
     );
 
@@ -368,18 +391,26 @@ class MySearchBar extends StatefulWidget {
 }
 
 class _MySearchBarState extends State<MySearchBar> with RouteAware {
-  // 1. Declare the controller locally inside the State class
   final FocusNode myFocus = FocusNode();
+  late ValueNotifier<bool> updateSearchBarTrigger;
 
   @override
   void initState() {
     super.initState();
+    updateSearchBarTrigger = ValueNotifier(false);
+    SearchServices.searchBarController.addListener(_updateSearchBar);
+    SearchServices.locationTextController.addListener(_updateSearchBar);
+  }
+
+  void _updateSearchBar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setState(() {});
+    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Subscribe to route changes
     routeObserver.subscribe(this, ModalRoute.of(context)!);
   }
 
@@ -400,7 +431,7 @@ class _MySearchBarState extends State<MySearchBar> with RouteAware {
         child: Hero(
             tag: widget.tag, // Must match the tag on the full screen
             child: ValueListenableBuilder(
-                valueListenable: SearchServices.searchBarController,
+                valueListenable: updateSearchBarTrigger,
                 builder: (_, __, ___) {
                   final Widget widgetOnViewBar = SearchServices
                               .searchBarController.text.isEmpty &&

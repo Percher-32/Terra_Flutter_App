@@ -53,7 +53,7 @@ class _HomePageState extends State<HomePage> {
 
     List<MiniBusinessLocation>? nearbyBusinesses =
         await BusinessService.getNearbyBusinesses(
-            location: UserService.userLocation, sort: "RAT", maxdist: 500);
+            location: SearchPageGlobals.searchingLocation, sort: "RAT", maxdist: 500);
 
     final trendingMiniBusLocations =
         await BusinessService.getTrendingBusinesses();

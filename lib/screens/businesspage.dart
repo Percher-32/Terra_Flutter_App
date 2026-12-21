@@ -536,7 +536,7 @@ class GeneralPageWidget extends StatelessWidget {
                   MyText(
                     size: 16,
                     fontWeight: FontWeight.w600,
-                    "${businessLocation.getDistanceFromUser().toStringAsFixed(0)} ${isMetric ? "km" : "mi"}",
+                    businessLocation.getFormattedDistanceFromUser(),
                     textAlign: TextAlign.left,
                   )
                 ]);

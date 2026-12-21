@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as map_gl;
 import 'package:nextfind/helpers/debug_options.dart';
+import 'package:nextfind/services/device_services.dart';
 import 'package:nextfind/screens/homepage.dart';
 import 'package:nextfind/services/business_services.dart';
 import 'package:nextfind/services/user_services.dart';
@@ -68,7 +69,13 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late bool focusedOnMarker;
 
+  late bool businessZoomedIn;
+
+  late double cameraZoomAfterSearch;
+
   late ValueNotifier<bool> canDoReSearch;
+
+  late final ValueNotifier<bool> isLoading;
 
   late bool mapReady;
 
@@ -84,10 +91,13 @@ class _MapSearchViewState extends State<MapSearchView>
     userSourceAdded = false;
     canDoReSearch = ValueNotifier(false);
     userIconZoomedIn = false;
+    businessZoomedIn = false;
+    cameraZoomAfterSearch = 13;
     _lockCamera = false;
     preRegisteredIcons = false;
     focusedOnMarker = false;
 
+    isLoading = ValueNotifier(false);
     cameraIsAtUserLocation = ValueNotifier(false);
     sheetController = DraggableScrollableController();
     innerSheetController = ScrollController();
@@ -95,19 +105,12 @@ class _MapSearchViewState extends State<MapSearchView>
 
     super.initState();
 
-    if (SearchServices.locationTextController.text == "Current Location") {
-      SearchServices.setLocationToPhysicalLocation().then((result) {});
-    }
-
     mapReady = false;
 
     SearchPageGlobals.runSearchTrigger.addListener(_onSearchTriggered);
-
-    SearchPageGlobals.reloadUserPositionTrigger
-        .addListener(_onUserUpdateTriggered);
+    SearchPageGlobals.reloadMap();
 
     initComplete = true;
-    SearchPageGlobals.isLoading.value = false;
   }
 
   Future<void> _showPoints(List<List<double>> points,
@@ -141,32 +144,38 @@ class _MapSearchViewState extends State<MapSearchView>
     );
 
     if (!mapReady) return;
-    await SearchPageGlobals.mapController?.animateCamera(
+
+    final completed = await SearchPageGlobals.mapController?.animateCamera(
       map_gl.CameraUpdate.newLatLngBounds(
         bounds,
-        left: 48,
-        top: 80,
-        right: 48,
+        left: 100,
+        top: 40,
+        right: 100,
         bottom: 48,
       ),
       duration: duration,
     );
-  }
 
-  Future<void> _onUserUpdateTriggered() async {
-    if (!mapReady) return;
-    await _updateUserPointPosition(UserService.userLocation);
+    if (completed == null) return;
+
+    final map_gl.CameraPosition? resolved =
+        await SearchPageGlobals.mapController?.queryCameraPosition();
+
+    cameraZoomAfterSearch = resolved?.zoom ?? 13;
   }
 
   Future<void> _onSearchTriggered() async {
-    if (!mapReady || !mounted) return;
+    if (!mapReady || !mounted || isLoading.value) return;
+    isLoading.value = true;
     canDoReSearch.value = false;
+    cameraIsAtUserLocation.value = false;
     await SearchPageGlobals.runSearchApiCall();
     if (!mounted) return;
 
     SearchPageGlobals.reloadUserPosition();
     await _updateBusinessIconPotisions();
     if (!mounted) return;
+    isLoading.value = false;
 
     await _showPoints(
       SearchPageGlobals.miniBusinessLocations.value
@@ -174,13 +183,6 @@ class _MapSearchViewState extends State<MapSearchView>
           .toList(),
       duration: const Duration(seconds: 2),
     );
-
-    // SearchPageGlobals.changeMapLocation(
-    //     SearchPageGlobals.miniBusinessLocations.value.isNotEmpty
-    //         ? SearchPageGlobals.miniBusinessLocations.value[0].location
-    //         : UserService.userLocation,
-    //     duration: const Duration(seconds: 2),
-    //     zoom: 12);
   }
 
   GlobalKey _keyFor(String locationId) {
@@ -280,7 +282,6 @@ class _MapSearchViewState extends State<MapSearchView>
   @override
   void dispose() {
     SearchPageGlobals.runSearchTrigger.removeListener(_onSearchTriggered);
-    SearchPageGlobals.runSearchTrigger.removeListener(_onUserUpdateTriggered);
     mapReady = false;
     sheetController.dispose();
     super.dispose();
@@ -295,72 +296,6 @@ class _MapSearchViewState extends State<MapSearchView>
     SearchPageGlobals.mapController?.addImage(customID, uint8List);
 
     return uint8List;
-  }
-
-  /// *This function removes the previous user icon from the app and adds a new one at <b>newLocation</b>
-  Future<void> _updateUserPointPosition(List<double> newLocation) async {
-    if (SearchPageGlobals.isLoading.value) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      SearchPageGlobals.isLoading.value = true;
-    });
-    final List features = [
-      {
-        "type": "Feature",
-        "geometry": {
-          "type": "Point",
-          "coordinates": [newLocation[1], newLocation[0]]
-        }
-      }
-    ];
-
-    final geoJsonData = {"type": "FeatureCollection", "features": features};
-    if (!mounted) return;
-    if (!userSourceAdded || NextfindDebugOptions.remakeUserIcon) {
-      await loadAndRegisterWidgetIcon(
-          context,
-          Container(
-            width: 11,
-            height: 11,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: 1.5,
-              ),
-            ),
-          ),
-          "user_marker");
-    }
-
-    if (userSourceAdded) {
-      await SearchPageGlobals.mapController!
-          .setGeoJsonSource("user_marker_source", geoJsonData);
-    } else {
-      userSourceAdded = true;
-      await SearchPageGlobals.mapController?.addSource(
-        "user_marker_source",
-        map_gl.GeojsonSourceProperties(
-          data: geoJsonData,
-          cluster: false,
-        ),
-      );
-
-      await SearchPageGlobals.mapController?.addLayer(
-        "user_marker_source",
-        "user_marker_layer",
-        const map_gl.SymbolLayerProperties(
-          iconImage: "user_marker",
-          iconSize: kIsWeb ? 1 : 2.0,
-          iconAllowOverlap: true,
-          iconIgnorePlacement: true,
-        ),
-      );
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      SearchPageGlobals.isLoading.value = false;
-    });
   }
 
   String _getIconIdForType(
@@ -464,9 +399,8 @@ class _MapSearchViewState extends State<MapSearchView>
 
   ///* This function removes all the previous icons and adds new ones.
   Future<void> _updateBusinessIconPotisions() async {
-    if (!mapReady || SearchPageGlobals.isLoading.value) return;
-
-    SearchPageGlobals.isLoading.value = true;
+    if (!mapReady) return;
+    final initialSourceAddedAlready = sourceAddedAlready;
 
     await SearchPageGlobals.mapController?.clearSymbols();
     int index = 0;
@@ -493,7 +427,8 @@ class _MapSearchViewState extends State<MapSearchView>
           "rating": miniBusinessLocation.averageRating!.toStringAsFixed(1),
           "numRatings": miniBusinessLocation.numRatings,
           "name": miniBusinessLocation.name,
-          "index": index
+          "index": index,
+          "inverse_index": 0 - index
         }
       };
 
@@ -504,13 +439,12 @@ class _MapSearchViewState extends State<MapSearchView>
     final geoJsonData = {"type": "FeatureCollection", "features": features};
 
     // try {
-    if (sourceAddedAlready && !NextfindDebugOptions.remakeMapLibreLayer) {
+    if (initialSourceAddedAlready &&
+        !NextfindDebugOptions.remakeMapLibreLayer) {
       await SearchPageGlobals.mapController!
           .setGeoJsonSource("business_markers_source", geoJsonData);
       await SearchPageGlobals.mapController!
           .setGeoJsonSource("business_markers_source_mini_icons", geoJsonData);
-
-      SearchPageGlobals.isLoading.value = false;
     } else {
       if (!mounted) return;
       await loadAndRegisterWidgetIcon(
@@ -524,23 +458,23 @@ class _MapSearchViewState extends State<MapSearchView>
           ),
           "mini_icon");
 
-      if (!sourceAddedAlready) {
+      if (!initialSourceAddedAlready) {
         await SearchPageGlobals.mapController!.addSource(
           "business_markers_source",
           map_gl.GeojsonSourceProperties(
             data: geoJsonData,
-            cluster: true,
-            clusterRadius: 10,
-            clusterProperties: {
-              "min_index": [
-                [
-                  'min',
-                  ['accumulated'],
-                  ['get', 'min_index']
-                ],
-                ['get', 'index']
-              ],
-            },
+            // cluster: true,
+            // clusterRadius: 10,
+            // clusterProperties: {
+            //   "min_index": [
+            //     [
+            //       'min',
+            //       ['accumulated'],
+            //       ['get', 'min_index']
+            //     ],
+            //     ['get', 'index']
+            //   ],
+            // },
           ),
         );
 
@@ -550,11 +484,13 @@ class _MapSearchViewState extends State<MapSearchView>
             data: geoJsonData,
           ),
         );
+
         SearchPageGlobals.mapController!.onFeatureTapped
             .add((point, coordinates, id, layerId, annotation) async {
           await onBusinessMarkerTapped(
               point, coordinates, id, layerId, annotation);
         });
+        sourceAddedAlready = true;
       } else {
         await SearchPageGlobals.mapController!
             .setGeoJsonSource("business_markers_source", geoJsonData);
@@ -578,18 +514,19 @@ class _MapSearchViewState extends State<MapSearchView>
     }
 
     //* Add Layers
-    if (!sourceAddedAlready || NextfindDebugOptions.remakeMapLibreLayer) {
+    if (!initialSourceAddedAlready ||
+        NextfindDebugOptions.remakeMapLibreLayer) {
       //* Tiny Dots
       await SearchPageGlobals.mapController!.addSymbolLayer(
         "business_markers_source_mini_icons",
         "mini_icons_layer",
         belowLayerId: "user_marker_layer",
         const map_gl.SymbolLayerProperties(
-          iconImage: "mini_icon",
-          iconSize: kIsWeb ? 1 / 2 : 1,
-          iconOffset: [-10, 5],
-          iconAllowOverlap: true,
-        ),
+            iconImage: ['get', 'iconId'],
+            iconSize: 1,
+            iconOffset: [0, 0],
+            iconAllowOverlap: true,
+            textAllowOverlap: false),
       );
       //* Main Icons
       await SearchPageGlobals.mapController!.addSymbolLayer(
@@ -617,22 +554,16 @@ class _MapSearchViewState extends State<MapSearchView>
           textFont: ['Open Sans Bold', 'Arial Unicode MS Regular'],
           textColor: AppColors.text.toHexStringRGB(),
           iconImage: ['get', 'iconId'],
-          iconSize: kIsWeb ? 1.2 / 2 : 1.2, // 4. Size scaling
-          textAllowOverlap: true,
+          iconSize: 1, // 4. Size scaling
+          iconAllowOverlap: false,
+          textOptional: false,
+          textAllowOverlap: false,
           symbolSortKey: ['get', 'index'],
           // iconAllowOverlap:
           //     true,
         ),
       );
     }
-    // } catch (e) {
-    // log.e(e);
-    // showErrorMessage(context, e.toString());
-    // mapReady = false;
-    // } finally {
-    SearchPageGlobals.isLoading.value = false;
-    sourceAddedAlready = true;
-    // }
   }
 
   Future<void> onBusinessMarkerTapped(
@@ -643,7 +574,7 @@ class _MapSearchViewState extends State<MapSearchView>
       map_gl.Annotation? annotation) async {
     final List? features = await SearchPageGlobals.mapController
         ?.queryRenderedFeatures(
-            point, ["clustered_markers_layer", "unique_markers_layer"], null);
+            point, ["mini_icons_layer", "unique_markers_layer"], null);
 
     if (features != null && features.isNotEmpty) {
       final Map<String, dynamic> properties =
@@ -664,18 +595,27 @@ class _MapSearchViewState extends State<MapSearchView>
       final selectedMiniBusinessLocation =
           SearchPageGlobals.miniBusinessLocations.value[chosenIndex];
 
-      SearchPageGlobals.setChosenBusinessLocation(selectedMiniBusinessLocation);
-      focusedOnMarker = true;
-      await _updateBusinessIconPotisions();
-      // await sheetController.animateTo(0.45,
-      //     duration: Duration(milliseconds: 200), curve: Curves.easeOut);
+      bool willUpdatePositions = false;
+      if (SearchPageGlobals.chosenBusinessLocation?.locationId !=
+          selectedMiniBusinessLocation.locationId) {
+        businessZoomedIn = false;
+        willUpdatePositions = true;
+      }
 
-      // await innerSheetController.animateTo(
-      //     ((SearchPageGlobals.businessThumbnailOffsets[
-      //             selectedMiniBusinessLocation.locationId]) ??
-      //         0),
-      //     duration: const Duration(milliseconds: 200),
-      //     curve: Curves.easeOut);
+      SearchPageGlobals.setChosenBusinessLocation(selectedMiniBusinessLocation,
+          zoom: businessZoomedIn
+              ? 16
+              : (cameraZoomAfterSearch *
+                  (layerId == "mini_icons_layer" ? 1.3 : 1.1)),
+          duration: businessZoomedIn
+              ? const Duration(milliseconds: 800)
+              : const Duration(milliseconds: 800));
+
+      if (willUpdatePositions) {
+        await _updateBusinessIconPotisions();
+      }
+      businessZoomedIn = !businessZoomedIn;
+      focusedOnMarker = true;
     }
   }
 
@@ -696,9 +636,18 @@ class _MapSearchViewState extends State<MapSearchView>
       Positioned.fill(
           child: map_gl.MapLibreMap(
         attributionButtonPosition: map_gl.AttributionButtonPosition.bottomLeft,
-
+        myLocationEnabled: true,
         // 2. Offset the attribution button from that corner (x, y in logical pixels)
         attributionButtonMargins: const Point(16, 100),
+
+        onUserLocationUpdated: (location) {
+          UserService.userLocation = [
+            location.position.latitude,
+            location.position.longitude
+          ];
+          cameraIsAtUserLocation.value = !cameraIsAtUserLocation.value;
+          cameraIsAtUserLocation.value = !cameraIsAtUserLocation.value;
+        },
 
         // 3. Offset the MapLibre logo from the bottom-left corner (x, y)
         logoViewMargins: const Point(16, 48),
@@ -712,8 +661,7 @@ class _MapSearchViewState extends State<MapSearchView>
                       SearchPageGlobals.chosenBusinessLocation!.location[0],
                       SearchPageGlobals.chosenBusinessLocation!.location[1],
                     )
-                  : map_gl.LatLng(
-                      UserService.userLocation[0], UserService.userLocation[1]),
+                  : map_gl.LatLng(51.5074 + 0.006, -0.1278),
           tilt: 0,
           zoom: 16,
         ),
@@ -723,12 +671,9 @@ class _MapSearchViewState extends State<MapSearchView>
         // Uses a Point(x, y) for margins instead of EdgeInsets
         compassViewMargins: const Point(16.0, 100.0),
 
-        scrollGesturesEnabled: !_lockCamera,
-        zoomGesturesEnabled: !_lockCamera,
-        rotateGesturesEnabled: !_lockCamera,
-        tiltGesturesEnabled: !_lockCamera,
         onCameraMoveStarted: (reason) async {
           if (reason == map_gl.CameraMoveReason.gesture) {
+            businessZoomedIn = false;
             cameraIsAtUserLocation.value = false;
             canDoReSearch.value = true;
             userIconZoomedIn = false;
@@ -760,20 +705,7 @@ class _MapSearchViewState extends State<MapSearchView>
             SearchPageGlobals.reloadMap();
           }
         },
-        onMapClick: (_, map_gl.LatLng latLng) {
-          if (SearchPageGlobals.mapMode.value == MainSearchPageMode.choosing) {
-            final tappedLat = latLng.latitude;
-            final tappedLng = latLng.longitude;
-            UserService.userLocation = [tappedLat, tappedLng];
-            UserService.userLocation = UserService.userLocation;
-            SearchPageGlobals.changeMapLocation(UserService.userLocation);
-            SearchPageGlobals.reloadUserPosition();
-            SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
-          } else {
-            _lockCamera = false;
-            SearchPageGlobals.mapMode.value = MainSearchPageMode.map;
-          }
-        },
+
         // compassEnabled: false,
       )),
       Positioned(
@@ -782,6 +714,9 @@ class _MapSearchViewState extends State<MapSearchView>
           child: ValueListenableBuilder(
               valueListenable: cameraIsAtUserLocation,
               builder: (_, __, ___) {
+                if (UserService.userLocation == null) {
+                  return const SizedBox();
+                }
                 IconData icon = Icons.location_searching_rounded;
                 if (cameraIsAtUserLocation.value) {
                   icon = Icons.my_location_rounded;
@@ -794,30 +729,29 @@ class _MapSearchViewState extends State<MapSearchView>
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.barelyLeveled,
                     padding: const EdgeInsets.all(10),
-
-                    foregroundColor:
-                        AppColors.text, // Sets the color of the icon itself
+                    foregroundColor: AppColors.text,
                   ),
                   onPressed: () {
                     if (cameraIsAtUserLocation.value) {
                       if (userIconZoomedIn) {
                         userIconZoomedIn = false;
                         SearchPageGlobals.changeMapLocation(
-                            UserService.userLocation,
+                            UserService.userLocation!,
                             duration: Duration(seconds: 1),
                             zoom: 13);
                       } else {
                         userIconZoomedIn = true;
                         SearchPageGlobals.changeMapLocation(
-                            UserService.userLocation,
+                            UserService.userLocation!,
                             duration: Duration(seconds: 1),
                             zoom: 15);
                       }
                     } else {
+                      canDoReSearch.value = true;
                       userIconZoomedIn = false;
                       cameraIsAtUserLocation.value = true;
                       SearchPageGlobals.changeMapLocation(
-                          UserService.userLocation,
+                          UserService.userLocation!,
                           duration: Duration(seconds: 1),
                           zoom: 11);
                     }
@@ -830,7 +764,6 @@ class _MapSearchViewState extends State<MapSearchView>
           child: ValueListenableBuilder(
               valueListenable: canDoReSearch,
               builder: (_, __, ___) {
-                IconData icon = Icons.location_searching_rounded;
                 if (!canDoReSearch.value) {
                   return const SizedBox();
                 }
@@ -841,8 +774,33 @@ class _MapSearchViewState extends State<MapSearchView>
                     child: InkWell(
                         splashColor: AppColors.primary,
                         highlightColor: AppColors.primary,
-                        onTap: () {
-                          SearchPageGlobals.reloadMap();
+                        onTap: () async {
+                          final map_gl.CameraPosition? position =
+                              await SearchPageGlobals.mapController
+                                  ?.queryCameraPosition();
+                          if (position == null) return;
+
+                          final map_gl.LatLngBounds? bounds =
+                              await SearchPageGlobals.mapController
+                                  ?.getVisibleRegion();
+
+                          if (bounds == null) return;
+
+                          final southWest = bounds.southwest;
+                          final northEast = bounds.northeast;
+
+                          final longtitudeRange =
+                              northEast.longitude - southWest.longitude;
+
+                          final latitudeRange =
+                              northEast.latitude - southWest.latitude;
+
+                          final range = max(longtitudeRange, latitudeRange);
+
+                          SearchPageGlobals.reloadMap(location: [
+                            position.target.latitude,
+                            position.target.longitude
+                          ], radius: range);
                         },
                         child: const Padding(
                             padding: EdgeInsetsGeometry.symmetric(
@@ -1015,7 +973,7 @@ class _MapSearchViewState extends State<MapSearchView>
           listenable: sheetController,
           builder: (BuildContext context, __) {
             if (!sheetController.isAttached) {
-              return SizedBox();
+              return const SizedBox();
             }
             final double fadeValue =
                 ((sheetController.size - 0.5) * 2).clamp(0, 1).toDouble();
@@ -1134,7 +1092,7 @@ class _MapSearchViewState extends State<MapSearchView>
                 ));
           }),
       ValueListenableBuilder<bool>(
-        valueListenable: SearchPageGlobals.isLoading,
+        valueListenable: isLoading,
         builder: (_, choosing, __) {
           if (!choosing) {
             return const SizedBox();
@@ -1180,15 +1138,34 @@ class BusinessMarker extends StatelessWidget {
             width: 15, height: 15);
 
     final Widget businessMarkerMain = SizedBox(
-        width: 58,
-        height: 44,
+        width: 58 + 10,
+        height: 44 + 10,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: AlignmentGeometry.center,
           children: [
             Positioned(
-                left: 0,
-                bottom: 0,
+                left: 5,
+                bottom: 5,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.transparent,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        blurRadius: 5,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 0),
+                      ),
+                    ],
+                  ),
+                )),
+            Positioned(
+                left: 10,
+                bottom: 10,
                 child: Image.asset(
                   iconPath,
                   width: 32,
@@ -1196,7 +1173,7 @@ class BusinessMarker extends StatelessWidget {
                   cacheWidth: 64,
                   cacheHeight: 64,
                 )),
-            Positioned(left: 32 - 8, bottom: 0, child: veriBadge),
+            Positioned(left: 32 - 8 + 10, bottom: 10, child: veriBadge),
           ],
         ));
 

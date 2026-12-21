@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/services/search_services.dart';
+import 'package:nextfind/helpers/conversions.dart';
 import 'dart:math';
 
 class BusinessLocation {
@@ -49,13 +50,31 @@ class BusinessLocation {
 
   List<String> imagePaths;
 
-  double getDistanceFromUser() {
-    const distance = const Distance();
+  double? getDistanceFromUser() {
+    if (UserService.userLocation == null) {
+      return null;
+    }
+
+    const distance = Distance();
 
     return distance(
-            LatLng(UserService.userLocation[0], UserService.userLocation[1]),
+            LatLng(UserService.userLocation![0], UserService.userLocation![1]),
             LatLng(location[0], location[1])) *
         (SearchServices.isMetric.value ? 1 : 1 / 1.60934);
+  }
+
+  String getFormattedDistanceFromUser() {
+    final distance = getDistanceFromUser();
+
+    if (distance == null) {
+      return "-";
+    }
+
+    final double km = distance / 1000;
+
+    final double miles = kmToMiles(km);
+
+    return "${(SearchServices.isMetric.value ? km : miles).toStringAsPrecision(2)} ${SearchServices.isMetric.value ? "km" : "mi"}";
   }
 
   factory BusinessLocation.fromJson(Map<String, dynamic> json) {
@@ -154,20 +173,42 @@ class MiniBusinessLocation {
       buildingNumber,
       tags);
 
-  double getDistanceFromUser() {
-    const distance = const Distance();
+  /// Returns the distance from this business to the user in <b>meters</b>
+  double? getDistanceFromUser() {
+    if (UserService.userLocation == null) {
+      return null;
+    }
+
+    const distance = Distance();
 
     return distance(
-        LatLng(UserService.userLocation[0], UserService.userLocation[1]),
-        LatLng(location[0], location[1]));
+            LatLng(UserService.userLocation![0], UserService.userLocation![1]),
+            LatLng(location[0], location[1])) *
+        (SearchServices.isMetric.value ? 1 : 1 / 1.60934);
+  }
+
+  /// Returns the distance from this business formatted in either miles or kilometers
+  String getFormattedDistanceFromUser() {
+    final distance = getDistanceFromUser();
+
+    if (distance == null) {
+      return "-";
+    }
+
+    final double km = distance / 1000;
+
+    final double miles = kmToMiles(km);
+
+    return "${(SearchServices.isMetric.value ? km : miles).toStringAsPrecision(2)} ${SearchServices.isMetric.value ? "km" : "mi"}";
   }
 
   factory MiniBusinessLocation.fromJson(Map<String, dynamic> json) {
-    List<double> location =
-        List<double>.from(json["business_location_location"]);
+    List<double> location = [...SearchPageGlobals.searchingLocation];
     final random = Random();
-    location[0] += random.nextDouble() / 3;
-    location[1] += random.nextDouble() / 3;
+    location[0] +=
+        (random.nextDouble() - 0.5) * 2 * SearchPageGlobals.searchRadius / 10;
+    location[1] +=
+        (random.nextDouble() - 0.5) * 2 * SearchPageGlobals.searchRadius / 10;
 
     return MiniBusinessLocation(
       locationId: json["business_location_id"],

@@ -11,7 +11,5 @@ class NextfindDebugOptions {
   static bool useTestRatingsData = true;
 
   //* MapLibre Options
-  static bool cacheBusinessMarkerIcons = true;
   static bool remakeMapLibreLayer = true;
-  static bool remakeUserIcon = false;
 }

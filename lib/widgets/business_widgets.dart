@@ -300,7 +300,8 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                               valueListenable: SearchServices.isMetric,
                               builder: (_, __, ___) {
                                 return BodyText(
-                                  "${(miniBusinessLocation.getDistanceFromUser()).toStringAsFixed(0)} ${SearchServices.isMetric.value ? "km" : "mi"}",
+                                  miniBusinessLocation
+                                      .getFormattedDistanceFromUser(),
                                   color: AppColors.paleText,
                                   maxlines: 1,
                                   overflow: TextOverflow.fade,
@@ -366,8 +367,9 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                                                     .searchBarController.text =
                                                 TagServices
                                                     .tagLookup[tagId]!.name;
-                                            context.push(
-                                                '/search/initial/homepagetag');
+                                            // context.push(
+                                            //     '/search/initial/homepagetag');
+                                            goToSearchPage(context);
                                           },
                                           child: Padding(
                                               padding:
@@ -690,7 +692,8 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                                   valueListenable: SearchServices.isMetric,
                                   builder: (_, __, ___) {
                                     return BodyText(
-                                      "${(miniBusinessLocation.getDistanceFromUser()).toStringAsFixed(0)} ${SearchServices.isMetric.value ? "km" : "mi"}",
+                                      miniBusinessLocation
+                                          .getFormattedDistanceFromUser(),
                                       color: AppColors.paleText,
                                       maxlines: 1,
                                       overflow: TextOverflow.fade,
@@ -760,8 +763,7 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                                                         .text =
                                                     TagServices
                                                         .tagLookup[tagId]!.name;
-                                                context.push(
-                                                    '/search/initial/homepagetag');
+                                                goToSearchPage(context);
                                               },
                                               child: Padding(
                                                   padding: const EdgeInsets

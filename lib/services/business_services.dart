@@ -220,7 +220,7 @@ class BusinessService {
     required List location,
     String macroTypes = "All",
     int? type,
-    int maxdist = 6000,
+    double maxdist = 6000,
     String sort = "RAT",
     String query = "",
     bool gasSafeOnly = false,
