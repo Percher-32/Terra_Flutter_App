@@ -1,7 +1,8 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:nextfind/services/auth_services.dart';
 
 class UserService {
-  static List<double>? userLocation;
+  static ValueNotifier<List<double>?> userLocation = ValueNotifier(null);
 
   static bool isLoggedIn = false;
   static String? username;
@@ -9,6 +10,8 @@ class UserService {
   static String? userId;
   static int? xp;
   static List<String>? cachedFavoriteLocations;
+
+
 
   static void setAllUserDataToNull() {
     username = null;

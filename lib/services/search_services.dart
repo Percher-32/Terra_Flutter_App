@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:nextfind/helpers/location.dart';
 import 'package:nextfind/models/tag_models.dart';
 import 'package:rapidfuzz/rapidfuzz.dart' as fuzz;
@@ -23,24 +25,21 @@ enum BusinessMarkerLevel { full, reduced, mini }
 class SearchPageGlobals {
   static double? cachedBusinessWidgetHeight;
   static Map<String, double> businessThumbnailOffsets = {};
-  static final ValueNotifier<MainSearchPageMode> mapMode =
-      ValueNotifier(MainSearchPageMode.map);
   static final ValueNotifier<bool> runSearchTrigger = ValueNotifier(false);
   static final ValueNotifier<bool> reloadUserPositionTrigger =
       ValueNotifier(false);
-
 
   static final ValueNotifier<List<MiniBusinessLocation>> miniBusinessLocations =
       ValueNotifier([]);
 
   static bool hasWifi = false;
 
-  static MiniBusinessLocation? chosenBusinessLocation;
 
   static List<double> searchingLocation = [51.5074 + 0.006, -0.1278];
   static double searchRadius = 5;
 
   static map_gl.MapLibreMapController? mapController;
+
 
   static void setCachedBusinessHeight(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -59,15 +58,7 @@ class SearchPageGlobals {
     });
   }
 
-  static void setChosenBusinessLocation(
-      MiniBusinessLocation miniBusinessLocation,
-      {double zoom = 16,
-      Duration duration = const Duration(milliseconds: 300)}) {
-    chosenBusinessLocation = miniBusinessLocation;
-    mapMode.value = MainSearchPageMode.thumbnail;
-    changeMapLocation(miniBusinessLocation.location,
-        zoom: zoom, duration: duration);
-  }
+
 
   static Future<void> reloadMap(
       {List<double>? location, double? radius}) async {
@@ -78,17 +69,30 @@ class SearchPageGlobals {
     if (location == null) {
       if (SearchServices.locationTextController.text == "Current Location" ||
           SearchServices.locationTextController.text.isEmpty) {
-        final deviceLocation = await DeviceServices.getDeviceLocation();
-        if (deviceLocation != null) {
-          UserService.userLocation = deviceLocation;
-          searchingLocation = deviceLocation;
-          SearchServices.locationTextController.text = "Current Location";
+
+        if (UserService.userLocation.value != null){
+          final deviceLocation = await DeviceServices.getDeviceLocation();
+          if (deviceLocation != null) {
+            UserService.userLocation.value = deviceLocation;
+            searchingLocation = deviceLocation;
+            SearchServices.locationTextController.text = "Current Location";
+          }
         }
-      } else if (SearchServices.chosenSuggestion != null) {
+        
+        if (SearchServices.locationTextController.text.isEmpty) {
+            SearchServices.locationTextController.text = "Current Map Location";
+        }
+      }
+      else if (SearchServices.locationTextController.text == "Current Map Location"){
+
+      } 
+      else if (SearchServices.chosenSuggestion != null) {
         searchingLocation = SearchServices.chosenSuggestion!.latLng;
       }
     } else {
       searchingLocation = location;
+      SearchServices.locationTextController.text = "Current Map Location";
+
     }
 
     if (radius != null) {
@@ -188,6 +192,13 @@ class SearchServices {
 
   static Future<void> setLocationToPhysicalLocation() async {
     locationTextController.text = "Current Location";
+
+    chosenSuggestion = null;
+    // SearchPageGlobals.reloadUserPosition();
+  }
+
+    static Future<void> setLocationToMapLocation() async {
+    locationTextController.text = "Current Map Location";
 
     chosenSuggestion = null;
     // SearchPageGlobals.reloadUserPosition();

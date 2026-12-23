@@ -29,6 +29,7 @@ String parseAddress(Map address, int houseNumber) {
   return addressString;
 }
 
+//* Horizontal Scroll Thumbnails
 class BusinessLocationThumbnail extends StatefulWidget {
   const BusinessLocationThumbnail({required this.locationId, super.key});
   final String locationId;
@@ -297,7 +298,7 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
                       ),
                       RepaintBoundary(
                           child: ValueListenableBuilder(
-                              valueListenable: SearchServices.isMetric,
+                              valueListenable: UserService.userLocation,
                               builder: (_, __, ___) {
                                 return BodyText(
                                   miniBusinessLocation
@@ -404,19 +405,28 @@ class BusinessLocationThumbnailBodyWidget extends StatelessWidget {
   }
 }
 
-class BusinessLocationMiniThumbnail extends StatefulWidget {
-  const BusinessLocationMiniThumbnail(
-      {required this.locationId, super.key, this.scale = 1});
+//* Verticall Scroll Thumbnails
+class BusinessLocationListThumbnail extends StatefulWidget {
+  const BusinessLocationListThumbnail(
+      {required this.locationId,
+      super.key,
+      this.includeCloseButton = false,
+      this.onTap,
+      this.onCloseTapped,
+      this.padding = const EdgeInsets.symmetric(horizontal: 10)});
   final String locationId;
-  final double scale;
+  final EdgeInsets padding;
+  final bool includeCloseButton;
+  final void Function()? onTap;
+  final void Function()? onCloseTapped;
 
   @override
-  State<BusinessLocationMiniThumbnail> createState() =>
-      _BusinessLocationMiniThumbnailState();
+  State<BusinessLocationListThumbnail> createState() =>
+      _BusinessLocationListThumbnailState();
 }
 
-class _BusinessLocationMiniThumbnailState
-    extends State<BusinessLocationMiniThumbnail>
+class _BusinessLocationListThumbnailState
+    extends State<BusinessLocationListThumbnail>
     with AutomaticKeepAliveClientMixin {
   late Future<Map<String, MiniBusinessLocation>> _future;
 
@@ -433,7 +443,7 @@ class _BusinessLocationMiniThumbnailState
   }
 
   @override
-  void didUpdateWidget(covariant BusinessLocationMiniThumbnail oldWidget) {
+  void didUpdateWidget(covariant BusinessLocationListThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.locationId != widget.locationId) {
       _loadFuture();
@@ -457,8 +467,12 @@ class _BusinessLocationMiniThumbnailState
             }
             SearchPageGlobals.setCachedBusinessHeight(context);
             final miniBusinessLocation = snapshot.data![widget.locationId]!;
-            return BusinessLocationMiniThumbnailBodyWidget(
-                miniBusinessLocation: miniBusinessLocation);
+            return BusinessLocationListThumbnailBodyWidget(
+                miniBusinessLocation: miniBusinessLocation,
+                includeCloseButton: widget.includeCloseButton,
+                onTap: widget.onTap,
+                onCloseTapped: widget.onCloseTapped,
+                padding: widget.padding);
           } else if (snapshot.hasError) {
             return Text('Error: ${snapshot.error}');
           } else {
@@ -468,10 +482,19 @@ class _BusinessLocationMiniThumbnailState
   }
 }
 
-class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
-  const BusinessLocationMiniThumbnailBodyWidget(
-      {super.key, required this.miniBusinessLocation});
+class BusinessLocationListThumbnailBodyWidget extends StatelessWidget {
+  const BusinessLocationListThumbnailBodyWidget(
+      {super.key,
+      required this.miniBusinessLocation,
+      this.onTap,
+      this.includeCloseButton = false,
+      this.onCloseTapped,
+      this.padding = const EdgeInsets.symmetric(horizontal: 10)});
   final MiniBusinessLocation miniBusinessLocation;
+  final void Function()? onTap;
+  final bool includeCloseButton;
+  final void Function()? onCloseTapped;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -481,41 +504,7 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
           "${miniBusinessLocation.averageRating!.toStringAsFixed(2)} (${miniBusinessLocation.numRatings!})";
     }
 
-    bool open = false;
-    String? signTime;
-    String openString = "";
-
-    final openTimes = miniBusinessLocation.openHours;
-
-    if (openTimes != null) {
-      final weekday = DateTime.now().weekday.toString();
-
-      if (openTimes.containsKey(weekday)) {
-        List<dynamic> times = openTimes[weekday];
-
-        final openTime = DateFormat("HH:mm").parse(times[0]);
-        final closeTime = DateFormat("HH:mm").parse(times[1]);
-        final timeNow =
-            DateTime(1970, 1, 1, DateTime.now().hour, DateTime.now().minute);
-
-        if (isBetween(openTime, closeTime, timeNow) == true) {
-          open = true;
-          signTime = times[1];
-        } else {
-          signTime = times[0];
-        }
-      }
-
-      if (signTime == null) {
-        openString = "Closed Forever";
-      } else {
-        if (open) {
-          openString = "Open - Closes $signTime";
-        } else {
-          openString = "Closed - Opens $signTime";
-        }
-      }
-    }
+    final parsedOpenData = miniBusinessLocation.parseOpeningAndClosingTimes();
 
     Widget unVerifiedBadge = const SizedBox();
     // miniBusinessLocation.verified = true;
@@ -532,12 +521,8 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
     // double cardWidth = screenWidth > 450 ? 450 * 0.85 : screenWidth * 0.75;
 
     return Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10),
+        padding: padding,
         child: Container(
-          // width: 270,
-          // height: 360,
-          // padding: EdgeInsets.all(2),
-          // clipBehavior: Clip.hardEdge,
           decoration: BoxDecoration(
               // color: AppColors.background,
               border:
@@ -552,9 +537,12 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                   splashColor: AppColors.leveled.withAlpha(80),
                   highlightColor: AppColors.leveled.withAlpha(30),
                   onTap: () {
-                    context.push(
-                        "/business-location/${miniBusinessLocation.locationId}");
-                    // goToBusinessPage(context, miniBusinessLocation.locationId);
+                    if (onTap == null) {
+                      context.push(
+                          "/business-location/${miniBusinessLocation.locationId}");
+                    } else {
+                      onTap!();
+                    }
                   },
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -574,18 +562,44 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                                         "No Url")),
                             Positioned(
                                 right: 0,
-                                child: IconButton(
-                                    tooltip:
-                                        "Tap to add this business to favorites",
-                                    onPressed: () {},
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: AppColors.leveled.withValues(
-                                          alpha:
-                                              1), // Sets the background color of the button
-                                      foregroundColor: AppColors
-                                          .paleText, // Sets the color of the icon itself
-                                    ),
-                                    icon: const Icon(Icons.favorite_outline)))
+                                child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                          tooltip:
+                                              "Tap to add this business to favorites",
+                                          onPressed: () {},
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: AppColors.leveled
+                                                .withValues(
+                                                    alpha:
+                                                        1), // Sets the background color of the button
+                                            foregroundColor: AppColors
+                                                .paleText, // Sets the color of the icon itself
+                                          ),
+                                          icon: const Icon(
+                                              Icons.favorite_outline)),
+                                      !includeCloseButton
+                                          ? const SizedBox()
+                                          : IconButton(
+                                              tooltip:
+                                                  "Tap to close this business popu",
+                                              onPressed: () {
+                                                if (onCloseTapped != null) {
+                                                  onCloseTapped!();
+                                                }
+                                              },
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: AppColors
+                                                    .leveled
+                                                    .withValues(
+                                                        alpha:
+                                                            1), // Sets the background color of the button
+                                                foregroundColor: AppColors
+                                                    .paleText, // Sets the color of the icon itself
+                                              ),
+                                              icon: const Icon(Icons.close))
+                                    ])),
                           ])),
                       const SizedBox(
                         height: 4,
@@ -606,40 +620,32 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                           message: miniBusinessLocation.averageRating == null
                               ? "no ratings yet"
                               : "${miniBusinessLocation.averageRating!.toStringAsFixed(2)}/10 rating , ${miniBusinessLocation.numRatings} ratings",
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 5),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5, vertical: 3),
-                                decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(5)),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.star_rounded,
-                                      color: AppColors.text,
-                                    ),
-                                    const SizedBox(
-                                      width: 5,
-                                    ),
-                                    LabelText(
-                                      "${miniBusinessLocation.averageRating?.toStringAsFixed(2) ?? "-"}",
-                                      color: AppColors.text,
-                                    ),
-                                  ],
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 3),
+                            decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(5)),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: AppColors.text,
                                 ),
-                              ),
-                              SizedBox(
-                                  width: 63,
-                                  child: Align(
-                                      alignment: Alignment.centerRight,
-                                      child: LabelText(
-                                        "(${miniBusinessLocation.numRatings ?? "-"})",
-                                        color: AppColors.paleText,
-                                      ))),
-                            ],
+                                const SizedBox(
+                                  width: 5,
+                                ),
+                                MyText(
+                                  fontWeight: FontWeight.w700,
+                                  size: 15,
+                                  textAlign: TextAlign.center,
+                                  miniBusinessLocation.averageRating == null
+                                      ? "-"
+                                      : "${miniBusinessLocation.averageRating!.toStringAsFixed(2)} (${miniBusinessLocation.numRatings})",
+                                  color: AppColors.text,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(
@@ -647,7 +653,7 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                         )
                       ]),
                       const SizedBox(
-                        height: 5,
+                        height: 10,
                       ),
                       Row(
                           mainAxisAlignment: MainAxisAlignment.start,
@@ -689,7 +695,7 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                           ),
                           RepaintBoundary(
                               child: ValueListenableBuilder(
-                                  valueListenable: SearchServices.isMetric,
+                                  valueListenable: UserService.userLocation,
                                   builder: (_, __, ___) {
                                     return BodyText(
                                       miniBusinessLocation
@@ -787,9 +793,54 @@ class BusinessLocationMiniThumbnailBodyWidget extends StatelessWidget {
                           ),
                         ),
                       ]),
-                      SizedBox(
-                        height: 10,
-                      )
+                      parsedOpenData == null
+                          ? const SizedBox(height: 10)
+                          : Column(children: [
+                              const SizedBox(
+                                height: 10,
+                              ),
+                              Tooltip(
+                                  message: parsedOpenData.indepthParsed,
+                                  child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10),
+                                      child: Container(
+                                          decoration: BoxDecoration(
+                                              color: parsedOpenData.open
+                                                  ? AppColors.primary
+                                                  : AppColors.redHighlight,
+                                              borderRadius:
+                                                  BorderRadius.circular(10)),
+                                          child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5),
+                                              child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons.timer_outlined,
+                                                      weight: 2,
+                                                      size: 20,
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    MyText(
+                                                      parsedOpenData.parsed,
+                                                      maxlines: 2,
+                                                      size: parsedOpenData.open
+                                                          ? 12
+                                                          : 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                    // const SizedBox(width: 10),
+                                                  ]))))),
+                              const SizedBox(
+                                height: 10,
+                              )
+                            ])
                     ],
                   ),
                 ),

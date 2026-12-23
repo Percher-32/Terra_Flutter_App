@@ -6,12 +6,13 @@ import 'package:http/http.dart' as http;
 
 class LocationSuggestion {
   const LocationSuggestion(
-      {required this.name, required this.subtitle, required this.latLng});
+      {required this.name, required this.subtitle, required this.latLng,required this.type});
 
   fromJson(Map<String, dynamic> json) {}
 
   final String name;
   final String subtitle;
+  final String type;
   final List<double> latLng;
 }
 
@@ -51,6 +52,7 @@ Future<({List<LocationSuggestion>? suggestions, http.Response response})>
     final suggestion = LocationSuggestion(
       name: results["name"],
       subtitle: results["address_line2"],
+      type: results["result_type"],
       latLng: suggestionLocation,
     );
 

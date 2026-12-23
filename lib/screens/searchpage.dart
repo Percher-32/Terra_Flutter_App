@@ -1,5 +1,6 @@
 import 'package:nextfind/models/tag_models.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nextfind/services/device_services.dart';
 import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/widgets/main_widgets.dart';
 import 'package:nextfind/services/business_services.dart';
@@ -7,6 +8,7 @@ import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/services/tag_services.dart';
 import 'package:nextfind/helpers/location.dart';
 import 'package:nextfind/page_moves.dart';
+import 'package:http/http.dart' as http;
 import 'package:go_router/go_router.dart';
 
 class FullScreenSearchWidget extends StatefulWidget {
@@ -31,9 +33,9 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
     locationInputFocusNode = FocusNode();
     recheckFocusValueListenableTrigger = ValueNotifier(true);
 
-    if (SearchServices.chosenSuggestion == null) {
-      _setLocationToMyLocation();
-    }
+    // if (SearchServices.chosenSuggestion == null) {
+    //   _setLocationToMyLocation();
+    // }
 
     searchBarFocusNode.addListener(() async {
       recheckFocusTrigger();
@@ -41,38 +43,57 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
     locationInputFocusNode.addListener(() async {
       recheckFocusTrigger();
 
-      if (!locationInputFocusNode.hasFocus &&
-          SearchServices.chosenSuggestion == null) {
-        if (SearchServices.locationTextController.text == "Current Location") {
-          return;
-        }
-
-        final functionResp = await getLocationSuggestions(
-            SearchServices.locationTextController.text);
-        if (functionResp.suggestions == null) {
-          await SearchServices.setLocationToPhysicalLocation();
-        } else if (functionResp.suggestions!.isEmpty) {
-          await SearchServices.setLocationToPhysicalLocation();
-        } else {
-          final suggestion = functionResp.suggestions![0];
-          SearchServices.setLocationToSuggestion(suggestion);
-        }
-        searchBarFocusNode.requestFocus();
-        // setState(() {});
-      }
+      await fixLocationInput();
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (widget.startOn == "location") {
         locationInputFocusNode.requestFocus();
       } else if (widget.startOn == "query") {
         searchBarFocusNode.requestFocus();
       }
+
+      if (UserService.userLocation.value == null) {
+        await DeviceServices.getDeviceLocation();
+        setState(() {});
+      }
+
+      if (UserService.userLocation.value != null) {
+        await SearchServices.setLocationToPhysicalLocation();
+      }
     });
   }
 
-  Future<void> _setLocationToMyLocation() async {
-    await SearchServices.setLocationToPhysicalLocation();
+  ///* To make sure that the location inputed is valid , and if it i
+  Future<void> fixLocationInput() async {
+    if (!locationInputFocusNode.hasFocus &&
+        SearchServices.chosenSuggestion == null) {
+      if (SearchServices.locationTextController.text == "Current Location" ||
+          SearchServices.locationTextController.text ==
+              "Current Map Location") {
+        return;
+      }
+
+      final functionResp = await getLocationSuggestions(
+          SearchServices.locationTextController.text);
+      if (functionResp.suggestions == null) {
+        await _setLocationToPhysicalOrMapLocation();
+      } else if (functionResp.suggestions!.isEmpty) {
+        await _setLocationToPhysicalOrMapLocation();
+      } else {
+        final suggestion = functionResp.suggestions![0];
+        SearchServices.setLocationToSuggestion(suggestion);
+      }
+      searchBarFocusNode.requestFocus();
+    }
+  }
+
+  Future<void> _setLocationToPhysicalOrMapLocation() async {
+    if (UserService.userLocation.value == null) {
+      await SearchServices.setLocationToMapLocation();
+    } else {
+      await SearchServices.setLocationToPhysicalLocation();
+    }
   }
 
   void recheckFocusTrigger() {
@@ -198,33 +219,6 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                     recheckFocusValueListenableTrigger,
                                 builder: (_, __, ___) {
                                   if (locationInputFocusNode.hasFocus) {
-                                    return ListTile(
-                                        title: MyText(
-                                          "Use Current Location",
-                                          size: 15,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        textColor: AppColors.text,
-                                        leading: const Icon(
-                                          Icons.location_history,
-                                          size: 30,
-                                        ),
-                                        onTap: () async {
-                                          SearchServices
-                                              .setLocationToPhysicalLocation();
-
-                                          searchBarFocusNode.requestFocus();
-                                          setState(() {});
-                                        });
-                                  } else {
-                                    return SizedBox(height: 0);
-                                  }
-                                }),
-                            ValueListenableBuilder(
-                                valueListenable:
-                                    recheckFocusValueListenableTrigger,
-                                builder: (_, __, ___) {
-                                  if (locationInputFocusNode.hasFocus) {
                                     return ValueListenableBuilder(
                                         valueListenable: SearchServices
                                             .locationTextController,
@@ -237,266 +231,21 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                                                       .locationTextController
                                                       .text),
                                               builder: (context, snapshot) {
-                                                if (snapshot.hasData) {
-                                                  final suggestionResponse =
-                                                      snapshot.data!;
-
-                                                  if (SearchServices
-                                                          .locationTextController
-                                                          .text ==
-                                                      "") {
-                                                    return const Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                vertical: 50,
-                                                                horizontal: 50),
-                                                        child: Column(
-                                                            spacing: 20,
-                                                            children: [
-                                                              const MyText(
-                                                                "Search for a location",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 25,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w900,
-                                                              ),
-                                                              const MyText(
-                                                                "Try searching for the name of a street, a postcode or a landmark'",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 15,
-                                                                color: AppColors
-                                                                    .secondaryText,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                maxlines: 10,
-                                                              ),
-                                                            ]));
-                                                  }
-
-                                                  if (suggestionResponse
-                                                          .suggestions ==
-                                                      null) {
-                                                    return const Padding(
-                                                        padding: EdgeInsets
-                                                            .symmetric(
-                                                                vertical: 50,
-                                                                horizontal: 50),
-                                                        child: Column(
-                                                            spacing: 20,
-                                                            children: [
-                                                              MyText(
-                                                                "Error Occured",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                color: AppColors
-                                                                    .redHighlight,
-                                                                size: 25,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w900,
-                                                              ),
-                                                              MyText(
-                                                                "Sorry , an error has occured when searching location results",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 15,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                              )
-                                                            ]));
-                                                  }
-
-                                                  if (suggestionResponse
-                                                      .suggestions!.isEmpty) {
-                                                    return Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                vertical: 50,
-                                                                horizontal: 50),
-                                                        child: Column(
-                                                            spacing: 20,
-                                                            children: [
-                                                              const MyText(
-                                                                "No Results Found",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 25,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w900,
-                                                              ),
-                                                              MyText(
-                                                                "Sorry , we can't seem to find a place called '${SearchServices.locationTextController.text}' ",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 15,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                                maxlines: 10,
-                                                              ),
-                                                              const MyText(
-                                                                "Try searching for the name of a street, a postcode or a landmark'",
-                                                                textAlign:
-                                                                    TextAlign
-                                                                        .center,
-                                                                size: 15,
-                                                                color: AppColors
-                                                                    .secondaryText,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                maxlines: 10,
-                                                              ),
-                                                            ]));
-                                                  }
-
-                                                  final List<LocationSuggestion>
-                                                      suggestions =
-                                                      suggestionResponse
-                                                          .suggestions!;
-
-                                                  if (SearchServices
-                                                          .locationTextController
-                                                          .text ==
-                                                      "Current Location") {
-                                                    return SizedBox();
-                                                  }
-
-                                                  return Expanded(
-                                                      child: ListView.separated(
-                                                    separatorBuilder: (_, __) {
-                                                      return const Divider(
-                                                        color:
-                                                            AppColors.leveled,
-                                                        height: 2,
-                                                        thickness: 1,
-                                                      );
-                                                    },
-                                                    itemBuilder:
-                                                        (BuildContext context,
-                                                            int index) {
-                                                      if (index ==
-                                                          suggestions.length) {
-                                                        return const Column(
-                                                            children: [
-                                                              SizedBox(
-                                                                  height: 20),
-                                                              Padding(
-                                                                  padding: EdgeInsetsGeometry
-                                                                      .symmetric(
-                                                                          horizontal:
-                                                                              40),
-                                                                  child: MyText(
-                                                                      "Results Powered by Geoapify \n © OpenStreetMap contributors",
-                                                                      size: 12,
-                                                                      textAlign:
-                                                                          TextAlign
-                                                                              .center,
-                                                                      color: AppColors
-                                                                          .secondaryText))
-                                                            ]);
-                                                      }
-
-                                                      final suggestion =
-                                                          suggestions[index];
-                                                      return Tooltip(
-                                                          message:
-                                                              "tap to search for businesses near '${suggestion.name}' ",
-                                                          child: ListTile(
-                                                              title: MyText(
-                                                                suggestion.name,
-                                                                size: 15,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                              ),
-                                                              subtitle: MyText(
-                                                                suggestion
-                                                                    .subtitle,
-                                                                size: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                              ),
-                                                              textColor:
-                                                                  AppColors
-                                                                      .text,
-                                                              leading:
-                                                                  const Icon(
-                                                                Icons
-                                                                    .location_on,
-                                                                size: 30,
-                                                              ),
-                                                              onTap: () {
-                                                                SearchServices
-                                                                    .setLocationToSuggestion(
-                                                                        suggestion);
-
-                                                                searchBarFocusNode
-                                                                    .requestFocus();
-                                                                setState(() {});
-                                                              }));
-                                                    },
-                                                    // shrinkWrap: true,
-                                                    scrollDirection:
-                                                        Axis.vertical,
-                                                    itemCount:
-                                                        suggestions.length + 1,
-                                                  ));
-                                                } else if (snapshot.hasError) {
-                                                  final String error =
-                                                      snapshot.error.toString();
-                                                  return const Padding(
-                                                      padding:
-                                                          EdgeInsets.symmetric(
-                                                              vertical: 50,
-                                                              horizontal: 50),
-                                                      child: Column(
-                                                          spacing: 20,
-                                                          children: [
-                                                            MyText(
-                                                              "Error Occured",
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
-                                                              color: AppColors
-                                                                  .redHighlight,
-                                                              size: 25,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w900,
-                                                            ),
-                                                            MyText(
-                                                              "Sorry , an error has occured when searching location results",
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
-                                                              size: 15,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                            )
-                                                          ]));
-                                                } else {
+                                                if (snapshot.hasError) {
+                                                  return const ErrorOccuredWidget();
+                                                } else if (snapshot
+                                                        .connectionState ==
+                                                    ConnectionState.waiting) {
                                                   return const Center(
                                                       child:
                                                           CircularProgressIndicator(
                                                     color: AppColors.text,
                                                   ));
+                                                } else {
+                                                  return LocationSearchResults(
+                                                      snapshot,
+                                                      searchBarFocusNode:
+                                                          searchBarFocusNode);
                                                 }
                                               });
                                         });
@@ -789,6 +538,262 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
                         ]))))));
   }
 }
+
+//* Helper Widgets
+
+class ErrorOccuredWidget extends StatelessWidget {
+  const ErrorOccuredWidget({
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 50, horizontal: 50),
+        child: Column(spacing: 20, children: [
+          MyText(
+            "Error Occured",
+            textAlign: TextAlign.center,
+            color: AppColors.redHighlight,
+            size: 25,
+            fontWeight: FontWeight.w900,
+          ),
+          MyText(
+            "Sorry , an error has occured when searching location results",
+            textAlign: TextAlign.center,
+            size: 15,
+            fontWeight: FontWeight.w700,
+          )
+        ]));
+  }
+}
+
+class LocationSearchResults extends StatelessWidget {
+  const LocationSearchResults(this.snapshot,
+      {super.key, required this.searchBarFocusNode});
+
+  final AsyncSnapshot<
+          ({List<LocationSuggestion>? suggestions, http.Response response})>
+      snapshot;
+  final FocusNode searchBarFocusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final suggestionResponse = snapshot.data!;
+    Widget informationWidget = const SizedBox();
+
+    if (suggestionResponse.suggestions == null) {
+      if (suggestionResponse.response.body == "No query inputed") {
+        informationWidget = const SearchForLocationWidget();
+      } else {
+        informationWidget = const ErrorOccuredWidget();
+      }
+    } else if (suggestionResponse.suggestions!.isEmpty) {
+      informationWidget =
+          NoLocationResultsWidget(SearchServices.locationTextController.text);
+    }
+
+    final List<LocationSuggestion> suggestions =
+        suggestionResponse.suggestions ?? [];
+
+    // if (SearchServices.locationTextController.text == "Current Location") {
+    //   return SizedBox();
+    // }
+
+    return Expanded(
+        child: ListView.separated(
+      separatorBuilder: (_, __) {
+        return const Divider(
+          color: AppColors.leveled,
+          height: 2,
+          thickness: 1,
+        );
+      },
+      itemBuilder: (BuildContext context, int index) {
+        if (index == suggestions.length + 3) {
+          return const Column(children: [
+            SizedBox(height: 20),
+            Padding(
+                padding: EdgeInsetsGeometry.symmetric(horizontal: 40),
+                child: MyText(
+                    "Results Powered by Geoapify \n © OpenStreetMap contributors",
+                    size: 12,
+                    textAlign: TextAlign.center,
+                    color: AppColors.secondaryText))
+          ]);
+        } else if (index == 0) {
+          if (UserService.userLocation.value != null) {
+            return UserLocationListTileWidget(searchBarFocusNode);
+          } else {
+            return SizedBox();
+          }
+        } else if (index == 1) {
+          if (UserService.userLocation.value != null) {
+            return MapLocationListTileWidget(searchBarFocusNode);
+          } else {
+            return SizedBox();
+          }
+        } else if (index == 2) {
+          return informationWidget;
+        }
+
+        final suggestion = suggestions[index - 3];
+
+        final Map<String, IconData> iconLookup = {
+          "city": Icons.location_city_rounded,
+          "county": Icons.location_city_rounded
+        };
+
+        return Tooltip(
+            message: "tap to search for businesses near '${suggestion.name}' ",
+            child: ListTile(
+                title: MyText(
+                  suggestion.name,
+                  size: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+                subtitle: MyText(
+                  suggestion.subtitle,
+                  size: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                textColor: AppColors.text,
+                leading: Icon(
+                  iconLookup[suggestion.type] ?? Icons.location_on,
+                  color: AppColors.text,
+                  size: 30,
+                ),
+                onTap: () {
+                  SearchServices.setLocationToSuggestion(suggestion);
+
+                  searchBarFocusNode.requestFocus();
+                }));
+      },
+      // shrinkWrap: true,
+      scrollDirection: Axis.vertical,
+      itemCount: suggestions.length + 3,
+    ));
+  }
+}
+
+class SearchForLocationWidget extends StatelessWidget {
+  const SearchForLocationWidget({
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 50, horizontal: 50),
+        child: Column(spacing: 20, children: [
+          MyText(
+            "Search for a location",
+            textAlign: TextAlign.center,
+            size: 25,
+            fontWeight: FontWeight.w900,
+          ),
+          MyText(
+            "Try searching for the name of a street, a postcode or a landmark'",
+            textAlign: TextAlign.center,
+            size: 15,
+            color: AppColors.secondaryText,
+            fontWeight: FontWeight.w600,
+            maxlines: 10,
+          ),
+        ]));
+  }
+}
+
+class NoLocationResultsWidget extends StatelessWidget {
+  const NoLocationResultsWidget(this.query, {super.key});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 50, horizontal: 50),
+        child: Column(spacing: 20, children: [
+          const MyText(
+            "No Results Found",
+            textAlign: TextAlign.center,
+            size: 25,
+            fontWeight: FontWeight.w900,
+          ),
+          MyText(
+            "Sorry , we can't seem to find a place called '${query}' ",
+            textAlign: TextAlign.center,
+            size: 15,
+            fontWeight: FontWeight.w700,
+            maxlines: 10,
+          ),
+          const MyText(
+            "Try searching for the name of a street, a postcode or a landmark'",
+            textAlign: TextAlign.center,
+            size: 15,
+            color: AppColors.secondaryText,
+            fontWeight: FontWeight.w600,
+            maxlines: 10,
+          ),
+        ]));
+  }
+}
+
+class UserLocationListTileWidget extends StatelessWidget {
+  const UserLocationListTileWidget(this.searchBarFocusNode, {super.key});
+
+  final FocusNode searchBarFocusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+        title: const MyText(
+          "Use Current Location",
+          size: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        textColor: AppColors.text,
+        leading: const Icon(
+          Icons.navigation_rounded,
+          color: AppColors.text,
+          size: 30,
+        ),
+        onTap: () async {
+          SearchServices.setLocationToPhysicalLocation();
+
+          searchBarFocusNode.requestFocus();
+        });
+  }
+}
+
+class MapLocationListTileWidget extends StatelessWidget {
+  const MapLocationListTileWidget(this.searchBarFocusNode, {super.key});
+
+  final FocusNode searchBarFocusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+        title: const MyText(
+          "Use Map Current Location",
+          size: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        textColor: AppColors.text,
+        leading: const Icon(
+          Icons.navigation_rounded,
+          color: AppColors.text,
+          size: 30,
+        ),
+        onTap: () async {
+          SearchServices.setLocationToMapLocation();
+
+          searchBarFocusNode.requestFocus();
+        });
+  }
+}
+
+//* Old
 
 class CategoryDropDown extends StatefulWidget {
   const CategoryDropDown({super.key});

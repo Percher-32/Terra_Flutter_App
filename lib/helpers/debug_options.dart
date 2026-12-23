@@ -11,5 +11,5 @@ class NextfindDebugOptions {
   static bool useTestRatingsData = true;
 
   //* MapLibre Options
-  static bool remakeMapLibreLayer = true;
+  static bool remakeMapLibreLayer = false;
 }

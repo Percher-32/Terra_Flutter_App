@@ -1,10 +1,19 @@
 todo.txt
+Add horizontal swipes on popup
 
-change to mapLibre
+make the businesspage draggabele scrool able able to go away
 
-make working filters
 
-add search here buttons
+
+
+make working filters + tabs:
+	
+
+
+add ratings
+
+
+FIX THE JAPAN BUG
 
 
 

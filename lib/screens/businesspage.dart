@@ -60,64 +60,81 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
             if (businessLocation.imagePaths.isNotEmpty) {
               imageUrl = businessLocation.imagePaths[0];
             }
-            return Scaffold(
-                appBar: PreferredSize(
-                  preferredSize: const Size.fromHeight(60),
-                  child: Container(
-                      color: AppColors.background,
-                      child: SafeArea(
-                          child: ValueListenableBuilder(
-                              valueListenable: scrollOffset,
-                              builder: (_, __, ___) {
-                                final double rawProgress =
-                                    (scrollOffset.value / (390 + 50))
-                                        .clamp(0, 1);
-                                double scrollClamped =
-                                    Curves.easeInExpo.transform(rawProgress);
-                                // scrollClamped = 1;
-                                return Row(
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      IconButton(
-                                          onPressed: () {
-                                            Navigator.pop(context);
-                                          },
-                                          icon: Icon(
-                                            Icons.arrow_back,
-                                            size: 25,
-                                          )),
-                                      Opacity(
-                                        opacity: scrollClamped,
-                                        child: SizedBox(
-                                            width: 200,
-                                            child: MyText(
-                                              size: 16,
-                                              fontWeight: FontWeight.w600,
-                                              businessLocation.name,
-                                              maxlines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.left,
-                                            )),
-                                      ),
-                                      Expanded(child: SizedBox()),
-                                      IconButton(
-                                          onPressed: () {},
-                                          icon: Icon(
-                                            Icons.favorite_border_rounded,
-                                            size: 25,
-                                          )),
-                                      SizedBox(
-                                        width: 10,
-                                      )
-                                    ]);
-                              }))),
-                ),
-                body: BusinessLocationPageWidget(
-                    businessLocation: businessLocation,
-                    imageUrl: imageUrl,
-                    controller: scrollController));
+            return Material(
+                color: Colors.transparent,
+                child: DraggableScrollableSheet(
+                    // controller: _sheetController,
+                    initialChildSize: 0.5,
+                    minChildSize: 0.25,
+                    maxChildSize: 1.0,
+                    snap: true,
+                    snapSizes: const [0.5, 1.0],
+                    builder: (context, myScrollController) {
+                      return Scaffold(
+                          appBar: PreferredSize(
+                            preferredSize: const Size.fromHeight(60),
+                            child: Container(
+                                color: AppColors.background,
+                                child: SafeArea(
+                                    child: ValueListenableBuilder(
+                                        valueListenable: scrollOffset,
+                                        builder: (_, __, ___) {
+                                          final double rawProgress =
+                                              (scrollOffset.value / (390 + 50))
+                                                  .clamp(0, 1);
+                                          double scrollClamped = Curves
+                                              .easeInExpo
+                                              .transform(rawProgress);
+                                          // scrollClamped = 1;
+                                          return Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              children: [
+                                                IconButton(
+                                                    onPressed: () {
+                                                      Navigator.pop(context);
+                                                    },
+                                                    icon: Icon(
+                                                      Icons.arrow_back,
+                                                      size: 25,
+                                                    )),
+                                                Opacity(
+                                                  opacity: scrollClamped,
+                                                  child: SizedBox(
+                                                      width: 200,
+                                                      child: MyText(
+                                                        size: 16,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        businessLocation.name,
+                                                        maxlines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        textAlign:
+                                                            TextAlign.left,
+                                                      )),
+                                                ),
+                                                Expanded(child: SizedBox()),
+                                                IconButton(
+                                                    onPressed: () {},
+                                                    icon: Icon(
+                                                      Icons
+                                                          .favorite_border_rounded,
+                                                      size: 25,
+                                                    )),
+                                                SizedBox(
+                                                  width: 10,
+                                                )
+                                              ]);
+                                        }))),
+                          ),
+                          body: BusinessLocationPageWidget(
+                              businessLocation: businessLocation,
+                              imageUrl: imageUrl,
+                              controller: myScrollController));
+                    }));
           } else if (snapshot.hasError) {
             log.e(
                 "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
@@ -152,6 +169,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
   late List<GlobalKey> sectionKeys;
   static bool isManualScrolling = false;
   late Map<GlobalKey, double> sectionHeightCache;
+  // late _sheetController
   @override
   void initState() {
     super.initState();
@@ -199,11 +217,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
     }
   }
 
-  @override
-  void dispose() {
-    tabController.dispose();
-    super.dispose();
-  }
+ 
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +359,7 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
         ),
       ],
     ));
+    ;
   }
 }
 

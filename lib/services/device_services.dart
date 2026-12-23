@@ -6,6 +6,7 @@ import 'package:nextfind/services/user_services.dart';
 import 'dart:io' show Platform;
 
 class DeviceServices {
+  //* Sets user location to the device location and gets the returns the location
   static Future<List<double>?> getDeviceLocation() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -40,7 +41,7 @@ class DeviceServices {
 
     final List<double> userLocation = [data.latitude, data.longitude];
 
-    UserService.userLocation = userLocation;
+    UserService.userLocation.value = userLocation;
     return userLocation;
   }
 

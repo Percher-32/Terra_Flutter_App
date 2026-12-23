@@ -3,6 +3,26 @@ import 'package:nextfind/services/user_services.dart';
 import 'package:nextfind/services/search_services.dart';
 import 'package:nextfind/helpers/conversions.dart';
 import 'dart:math';
+import 'package:intl/intl.dart';
+
+/// To check if a time is between <b>start</b> and <b>end</b>
+bool isBetween(DateTime start, DateTime end, DateTime now) {
+  return now.isAfter(start) && now.isBefore(end);
+}
+
+DateTime combineDateAndTime(DateTime date, String timeString,
+    {String pattern = 'HH:mm'}) {
+  final parsedTime = DateFormat(pattern).parse(timeString);
+
+  return DateTime(
+    date.year,
+    date.month,
+    date.day,
+    parsedTime.hour,
+    parsedTime.minute,
+    parsedTime.second,
+  );
+}
 
 class BusinessLocation {
   BusinessLocation({
@@ -51,14 +71,15 @@ class BusinessLocation {
   List<String> imagePaths;
 
   double? getDistanceFromUser() {
-    if (UserService.userLocation == null) {
+    if (UserService.userLocation.value == null) {
       return null;
     }
 
     const distance = Distance();
 
     return distance(
-            LatLng(UserService.userLocation![0], UserService.userLocation![1]),
+            LatLng(UserService.userLocation.value![0],
+                UserService.userLocation.value![1]),
             LatLng(location[0], location[1])) *
         (SearchServices.isMetric.value ? 1 : 1 / 1.60934);
   }
@@ -173,16 +194,185 @@ class MiniBusinessLocation {
       buildingNumber,
       tags);
 
+  ({DateTime openTime, DateTime closeTime})? getTimesForDateTime(
+      DateTime dateTime) {
+    final openTimes = openHours;
+
+    if (openTimes != null) {
+      final weekday = DateTime.now().weekday.toString();
+
+      if (openTimes.containsKey(weekday)) {
+        List<dynamic> times = openTimes[weekday];
+        final now = DateTime.now();
+
+        DateTime openTime = combineDateAndTime(now, times[0]);
+
+        DateTime closeTime = combineDateAndTime(now, times[1]);
+        return (openTime: openTime, closeTime: closeTime);
+      }
+    }
+    return null;
+  }
+
+  ({String parsed, bool open, DateTime? signTime, String indepthParsed})?
+      parseOpeningAndClosingTimes() {
+    bool open = false;
+    DateTime? importantTime;
+
+    final now = DateTime.now();
+    final tommorow = now.add(const Duration(days: 1));
+
+    final todayTimes = getTimesForDateTime(now);
+    final tommorowTimes = getTimesForDateTime(tommorow);
+
+    if (todayTimes != null) {
+      final openTime = todayTimes.openTime;
+      final closeTime = todayTimes.closeTime;
+      String? parsedText;
+      String? inDepthParsedText;
+      bool todayInverse = false;
+      DateTime latestTime;
+
+      if (openTime.isAfter(closeTime)) {
+        //* Inverse Logic ( close < open )
+        todayInverse = true;
+        latestTime = openTime;
+
+        if (isBetween(closeTime, openTime, now)) {
+          //*If the time x is between ClOSE and OPEN , then the busines is CLOSED ([---CLOSED---now---OPEN---])
+          open = false;
+          importantTime = openTime;
+        } else {
+          //*If the time x NOT is between ClOSE and OPEN , then the busines is OPEN ([--CLOSED---OPEN----now] <- OR -> [now----CLOSED---OPEN--])
+          open = true;
+          if (now.isBefore(closeTime)) {
+            importantTime = closeTime;
+          }
+        }
+      } else {
+        //* Normal Logic
+        todayInverse = false;
+        latestTime = closeTime;
+
+        if (isBetween(openTime, closeTime, now)) {
+          //*If the time x is between OPEN and CLOSED , then the busines is OPEN ([---OPEN---now---CLOSED---])
+          open = false;
+          importantTime = closeTime;
+        } else {
+          //*If the time x NOT is between OPEN and CLOSED , then the busines is OPEN ([--OPEN---CLOSED----now] <- OR -> [now----OPEN---CLOSED--])
+          open = true;
+          if (now.isBefore(openTime)) {
+            importantTime = openTime;
+          }
+        }
+      }
+
+      //*Tommorow's opening time could be inverse or not
+      //*Only need to get tommorows if we are past the latest time
+      //* ([OPEN----CLOSED---now]) or ([CLOSED----OPEN---now])
+      if (now.isAfter(latestTime)) {
+        if (tommorowTimes != null) {
+          final tommorowOpenTime = tommorowTimes.openTime;
+          final tommorowCloseTime = tommorowTimes.closeTime;
+
+          //* ----TOMMOROW INVERSE----
+          //* ([--CLOSED----OPEN---] -> [---CLOSED---OPEN--])
+          if (tommorowOpenTime.isAfter(tommorowCloseTime)) {
+            if (todayInverse) {
+              //* In this case , the important time is tommorows closing time
+              //* ([--CLOSED----OPEN---now] -> [---[CLOSED]---OPEN--])
+              importantTime = tommorowCloseTime;
+            } else if (!todayInverse) {
+              //* In this case , the important time is tommorows opening time
+              //* However since the business starts on a close , all the times before it are open
+              //* So the open time is the START OF TOMMOROW
+              //* ([--OPEN----CLOSED---now] -> [[here]---CLOSED---OPEN--])
+
+              importantTime =
+                  DateTime(tommorow.year, tommorow.month, tommorow.day);
+            }
+          } else {
+            //* ----TOMMOROW NOT INVERSE----
+            //* ([--CLOSED---OPEN---] -> [---OPEN---CLOSED--])
+            if (todayInverse) {
+              //* In this case , the important time is tommorows closing
+              //* However since the business starts on a OPEN , all the times before it are CLOSED
+              //* So the closing time is the START OF TOMMOROW
+              //* ([--CLOSED----OPEN---now] -> [[]---[OPEN]---CLOSED--])
+              importantTime =
+                  DateTime(tommorow.year, tommorow.month, tommorow.day);
+            } else if (!todayInverse) {
+              //* In this case , the important time is tommorows open time
+
+              //* ([--OPEN----CLOSED---now] -> [---[OPEN]---CLOSED--])
+              importantTime = tommorowOpenTime;
+            }
+          }
+
+          final parsedImportantTime =
+              DateFormat('h:mm a').format(importantTime!);
+          parsedText =
+              "${open ? "Open" : "Closed"} · ${!open ? "Opens at" : "Closes at"} $parsedImportantTime tommorow ";
+
+          inDepthParsedText =
+              "This business is ${open ? "Open" : "Closed"} and will ${!open ? "Open at" : "Close at"} $parsedImportantTime tommorow ";
+        } else {
+          //* ---TOMMOROW IS A FULLY CLOSED DAY---
+          if (todayInverse) {
+            //* In this case , the important time is tommorows closing
+            //* The business is closed for the whole day so
+            //* ([--CLOSED----OPEN---now] -> [[]---ALL CLOSED---)
+            importantTime =
+                DateTime(tommorow.year, tommorow.month, tommorow.day);
+
+            parsedText = "Open · Closes tommorow";
+            inDepthParsedText =
+                "This business is open for the rest of today and will close at he start of tommorow";
+          } else if (!todayInverse) {
+            //* No need to look futher than tommorow for an opening time
+            parsedText = "Closed · Opens Soon";
+            inDepthParsedText = "This business is closed and will open soon";
+          }
+        }
+      } else {
+        final parsedImportantTime = DateFormat('h:mm a').format(importantTime!);
+        parsedText =
+            "${open ? "Open" : "Closed"} · ${!open ? "Opens at" : "Closes at"} $parsedImportantTime ";
+
+        inDepthParsedText =
+            "This business is ${open ? "Open" : "Closed"} and will ${!open ? "Open at" : "Close at"} $parsedImportantTime ";
+      }
+
+      return (
+        open: open,
+        parsed: parsedText!,
+        signTime: importantTime,
+        indepthParsed: inDepthParsedText!
+      );
+    } else {
+      if (openHours != null) {
+        return (
+          open: false,
+          parsed: "Closed Today",
+          signTime: null,
+          indepthParsed: "This business is closed for today"
+        );
+      }
+      return null;
+    }
+  }
+
   /// Returns the distance from this business to the user in <b>meters</b>
   double? getDistanceFromUser() {
-    if (UserService.userLocation == null) {
+    if (UserService.userLocation.value == null) {
       return null;
     }
 
     const distance = Distance();
 
     return distance(
-            LatLng(UserService.userLocation![0], UserService.userLocation![1]),
+            LatLng(UserService.userLocation.value![0],
+                UserService.userLocation.value![1]),
             LatLng(location[0], location[1])) *
         (SearchServices.isMetric.value ? 1 : 1 / 1.60934);
   }
@@ -210,6 +400,37 @@ class MiniBusinessLocation {
     location[1] +=
         (random.nextDouble() - 0.5) * 2 * SearchPageGlobals.searchRadius / 10;
 
+    Map openingtimes = {
+      // "1": ["09:30", "22:30"],
+      // "2": ["09:30", "22:30"],
+      // "3": ["09:30", "22:30"],
+      // "4": ["09:30", "22:30"],
+      // "5": ["09:30", "22:30"],
+      // "6": ["09:30", "22:30"],
+      // "7": ["09:30", "22:30"]
+    };
+
+    for (String i in ["1", "2", "3", "4", "5", "6", "7"]) {
+      final now = DateTime.now();
+      final openTime =
+          now.add(Duration(minutes: -1 * (random.nextInt(40) + 10)));
+      final closingTime = openTime.add(Duration(minutes: random.nextInt(120)));
+
+      final bool shouldNot = random.nextBool() && random.nextBool();
+
+      if (shouldNot) {
+        continue;
+      }
+      final list = [
+        DateFormat("HH:mm").format(openTime),
+        DateFormat("HH:mm").format(closingTime),
+      ];
+
+      // list.shuffle();
+
+      openingtimes[i] = list;
+    }
+
     return MiniBusinessLocation(
       locationId: json["business_location_id"],
       businessId: json["business_id"],
@@ -219,7 +440,7 @@ class MiniBusinessLocation {
       tags: List<int>.from(json["tags"]),
       address: json["address"],
       verified: json["verified"],
-      openHours: json["open_hours"],
+      openHours: openingtimes,
       averageRating: json["rating_average"],
       over18: json["over_18"],
       numRatings: json["rating_count"],

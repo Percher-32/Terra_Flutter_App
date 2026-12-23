@@ -33,6 +33,7 @@ dependencies:
   persistent_header_adaptive: ^2.1.2
   visibility_detector: ^0.4.0+2
   geocoding: ^5.1.0
+  intl: ^0.20.3
   url_launcher: ^6.3.1
   material_ui: ^1.14.0
 
