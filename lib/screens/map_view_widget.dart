@@ -52,10 +52,6 @@ class MapSearchView extends StatefulWidget {
 
 class _MapSearchViewState extends State<MapSearchView>
     with SingleTickerProviderStateMixin {
-  double _dragOffset = 20;
-  double _xDragOffset = 0;
-  Duration duration = Duration(milliseconds: 300);
-
   late bool _lockCamera;
   late ValueNotifier<bool> cameraIsAtUserLocation;
   late bool initComplete;
@@ -82,15 +78,17 @@ class _MapSearchViewState extends State<MapSearchView>
 
   late bool mapReady;
 
-  late final ValueNotifier<
-          ({bool focused, MiniBusinessLocation? miniBusinessLocation})>
-      businessFocus;
-
   late final ValueNotifier<bool> is3d;
 
   late final Map<String, GlobalKey> thumbnailKeys;
 
   late final List<String> cachedBusinessIcons;
+
+  late final ValueNotifier<MiniBusinessLocation?> chosenBusiness;
+
+  late final ValueNotifier<
+          ({double yOffset, double xOffset, Duration duration})>
+      businessPopupTransitionHandler;
 
   double? fullScreenHeight;
 
@@ -110,6 +108,10 @@ class _MapSearchViewState extends State<MapSearchView>
     cachedBusinessIcons = [];
     isLoading = ValueNotifier(false);
 
+    chosenBusiness = ValueNotifier(null);
+    businessPopupTransitionHandler = ValueNotifier(
+        (yOffset: 0, xOffset: 0, duration: const Duration(milliseconds: 300)));
+
     cameraIsAtUserLocation = ValueNotifier(false);
     sheetController = DraggableScrollableController();
     innerSheetController = ScrollController();
@@ -118,61 +120,46 @@ class _MapSearchViewState extends State<MapSearchView>
     super.initState();
 
     mapReady = false;
-    businessFocus = ValueNotifier((focused: false, miniBusinessLocation: null));
-    businessFocus.addListener(() {
-      log.i("YOYOYOYOYOYOYOOYOYOYOYOYOYOYOYOYOYOYOYOY!OYO!YO");
-    });
     SearchPageGlobals.runSearchTrigger.addListener(_onSearchTriggered);
     SearchPageGlobals.reloadMap();
 
     initComplete = true;
   }
 
+  void changeBusinessPopupLocation(
+      {double? yOffset, double? xOffset, Duration? duration}) {
+    businessPopupTransitionHandler.value = (
+      xOffset: xOffset ?? businessPopupTransitionHandler.value.xOffset,
+      yOffset: yOffset ?? businessPopupTransitionHandler.value.yOffset,
+      duration: duration ?? businessPopupTransitionHandler.value.duration
+    );
+  }
+
   void setChosenBusinessLocation(MiniBusinessLocation miniBusinessLocation,
-      {double zoom = 16,
-      Duration duration = const Duration(milliseconds: 300)}) {
-    businessFocus.value =
-        (focused: true, miniBusinessLocation: miniBusinessLocation);
+      {double? zoom, Duration duration = const Duration(milliseconds: 300)}) {
+      zoom ??= min(cameraZoomAfterSearch * 1.1, 16);
+    chosenBusiness.value = miniBusinessLocation;
+    changeBusinessPopupLocation(yOffset: 0);
     SearchPageGlobals.changeMapLocation(miniBusinessLocation.location,
         zoom: zoom, duration: duration);
   }
 
-  void _initialiseBusinessFocus([bool shouldRel = true]) {
-    duration = Duration(milliseconds: 300);
-    if (shouldRel) {
-      setState(() {
-        _dragOffset = 20;
-      });
-    }
-    businessFocus.value = (focused: false, miniBusinessLocation: null);
+  void initialiseBusinessFocus([bool shouldRel = true]) {
+    changeBusinessPopupLocation(
+        yOffset: 0, duration: const Duration(milliseconds: 300));
+    chosenBusiness.value = null;
   }
 
-  void _unFocusFromBusiness(
+  void unfocusFromBusiness(
       [animationDuration = const Duration(milliseconds: 300 * (1 + 1))]) {
-    duration = animationDuration;
-
-    setState(() {
-      _dragOffset = -200;
-    });
-    businessFocus.value = (
-      focused: false,
-      miniBusinessLocation: businessFocus.value.miniBusinessLocation
-    );
+    changeBusinessPopupLocation(yOffset: -200, duration: animationDuration);
   }
 
-  void _focusOnBusiness(
+  void focusOnBusiness(
       [animationDuration = const Duration(milliseconds: 300 * (1 + 1))]) {
-    duration = animationDuration;
-    setState(() {
-      _dragOffset = 20;
-    });
+    changeBusinessPopupLocation(yOffset: 0, duration: animationDuration);
 
-    businessFocus.value = (
-      focused: true,
-      miniBusinessLocation: businessFocus.value.miniBusinessLocation
-    );
-
-    setChosenBusinessLocation(businessFocus.value.miniBusinessLocation!,
+    setChosenBusinessLocation(chosenBusiness.value!,
         zoom: min(cameraZoomAfterSearch * 1.1, 16),
         duration: businessZoomedIn
             ? const Duration(milliseconds: 800)
@@ -235,8 +222,7 @@ class _MapSearchViewState extends State<MapSearchView>
   Future<void> _onSearchTriggered() async {
     if (!mapReady || !mounted || isLoading.value) return;
 
-    _initialiseBusinessFocus(false);
-    _dragOffset = 20;
+    initialiseBusinessFocus(false);
 
     isLoading.value = true;
     canDoReSearch.value = false;
@@ -252,11 +238,7 @@ class _MapSearchViewState extends State<MapSearchView>
     );
 
     if (SearchPageGlobals.miniBusinessLocations.value.isNotEmpty) {
-      businessFocus.value = (
-        focused: true,
-        miniBusinessLocation:
-            SearchPageGlobals.miniBusinessLocations.value.first
-      );
+      changeBusinessPopupLocation(duration: const Duration(milliseconds: 300));
 
       setChosenBusinessLocation(
           SearchPageGlobals.miniBusinessLocations.value.first,
@@ -264,7 +246,7 @@ class _MapSearchViewState extends State<MapSearchView>
           duration: const Duration(milliseconds: 500));
     }
 
-    await _updateBusinessIconPotisions();
+    await updateBusinessIconPotisions();
     if (!mounted) return;
     isLoading.value = false;
   }
@@ -396,8 +378,7 @@ class _MapSearchViewState extends State<MapSearchView>
       MiniBusinessLocation miniBusinessLocation,
       {bool? alt,
       bool? closed}) {
-    alt ??= businessFocus.value.miniBusinessLocation?.locationId ==
-        miniBusinessLocation.locationId;
+    alt ??= chosenBusiness.value?.locationId == miniBusinessLocation.locationId;
     return _getIconIdForType(
         type: miniBusinessLocation.type,
         rating: miniBusinessLocation.averageRating?.toStringAsFixed(1) ?? "-",
@@ -482,7 +463,7 @@ class _MapSearchViewState extends State<MapSearchView>
   }
 
   ///* This function removes all the previous icons and adds new ones.
-  Future<void> _updateBusinessIconPotisions() async {
+  Future<void> updateBusinessIconPotisions() async {
     if (!mapReady) return;
     final initialSourceAddedAlready = sourceAddedAlready;
 
@@ -497,10 +478,10 @@ class _MapSearchViewState extends State<MapSearchView>
       final String iconId =
           _getIconIdForMiniBusinessLocation(miniBusinessLocation);
 
-      final sortIndex = businessFocus.value.miniBusinessLocation?.locationId ==
-              miniBusinessLocation.locationId
-          ? -1
-          : index;
+      final sortIndex =
+          chosenBusiness.value?.locationId == miniBusinessLocation.locationId
+              ? -1
+              : index;
 
       final feature = {
         "type": "Feature",
@@ -690,15 +671,11 @@ class _MapSearchViewState extends State<MapSearchView>
           SearchPageGlobals.miniBusinessLocations.value[chosenIndex];
 
       bool willUpdatePositions = false;
-      if (businessFocus.value.miniBusinessLocation?.locationId !=
+      if (chosenBusiness.value?.locationId !=
           selectedMiniBusinessLocation.locationId) {
         businessZoomedIn = false;
         willUpdatePositions = true;
       }
-      setState(() {
-        _dragOffset = 20;
-      });
-
       setChosenBusinessLocation(selectedMiniBusinessLocation,
           zoom: businessZoomedIn ? 17 : min(cameraZoomAfterSearch * 1.1, 16),
           duration: businessZoomedIn
@@ -706,124 +683,11 @@ class _MapSearchViewState extends State<MapSearchView>
               : const Duration(milliseconds: 800));
 
       if (willUpdatePositions) {
-        await _updateBusinessIconPotisions();
+        await updateBusinessIconPotisions();
       }
       businessZoomedIn = !businessZoomedIn;
       focusedOnMarker = true;
     }
-  }
-
-  void _handleDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      duration = const Duration(milliseconds: 10);
-      _dragOffset -=
-          details.delta.dy * (20 / ((_dragOffset - 20).abs() + 1)).clamp(0, 1);
-      // _dragOffset = max(40,)
-    });
-  }
-
-  Future<void> _handleDragEnd(DragEndDetails details) async {
-    final velocity = details.velocity.pixelsPerSecond.dy;
-
-    log.i(
-      'primaryVelocity: ${details.primaryVelocity}, '
-      'dyVelocity: ${details.velocity.pixelsPerSecond.dy}',
-    );
-
-    if (velocity < -350) {
-      if (businessFocus.value.focused &&
-          ((velocity < -1400 && _dragOffset >= 20) ||
-              (_dragOffset >= 40) ||
-              (velocity > 600 && _dragOffset >= 10))) {
-        context.push(
-            "/business-location/${businessFocus.value.miniBusinessLocation!.locationId}");
-      }
-
-      _focusOnBusiness(Duration(
-          milliseconds:
-              velocity < -1000 ? 100 * (1 + 1 + 1) : 200 * (1 + 1 + 1)));
-    } else if (businessFocus.value.focused &&
-        ((velocity > 1400 && _dragOffset <= 20) ||
-            (_dragOffset <= 0) ||
-            (velocity > 600 && _dragOffset <= 10))) {
-      _unFocusFromBusiness(Duration(
-          milliseconds:
-              velocity > 1000 ? 100 * (1 + 1 + 1) : 200 * (1 + 1 + 1)));
-      _initialiseBusinessFocus();
-      await _updateBusinessIconPotisions();
-    } else {
-      _focusOnBusiness();
-    }
-  }
-
-  void _handleXDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      duration = const Duration(milliseconds: 10);
-      _xDragOffset += details.delta.dx * 1;
-      // (50 / ((_xDragOffset - 20).abs() + 1)).clamp(0, 1);
-      // _dragOffset = max(40,)
-    });
-  }
-
-  Future<void> _handleXDragEnd(
-      DragEndDetails details, double screenWidth) async {
-    final velocity = details.velocity.pixelsPerSecond.dx;
-
-    if (businessFocus.value.focused &&
-        ((_xDragOffset.abs() > 100 || velocity.abs() > 500))) {
-      final int maxCap = SearchPageGlobals.miniBusinessLocations.value.length;
-      final int myIndex = SearchPageGlobals.miniBusinessLocations.value
-          .indexWhere((miniBusinessLocation) {
-        return miniBusinessLocation.locationId ==
-            businessFocus.value.miniBusinessLocation?.locationId;
-      });
-      int nextIndex =
-          (myIndex == -1 ? -1 * _xDragOffset.sign.toInt() : myIndex) -
-              _xDragOffset.sign.toInt();
-
-      if (nextIndex < 0) {
-        nextIndex = maxCap - 1;
-      } else if (nextIndex >= maxCap) {
-        nextIndex = 0;
-      }
-
-      final nextBusinessLocaiton =
-          SearchPageGlobals.miniBusinessLocations.value[nextIndex];
-
-      // setState(() {
-      //   duration = const Duration(milliseconds: 0);
-      //   _xDragOffset = -200 * _xDragOffset.sign;
-      // });
-
-      setChosenBusinessLocation(nextBusinessLocaiton,
-          zoom: min(cameraZoomAfterSearch * 1.1, 16),
-          duration: businessZoomedIn
-              ? const Duration(milliseconds: 500)
-              : const Duration(milliseconds: 500));
-      setState(() {
-        duration = const Duration(milliseconds: 200 * (1 + 1));
-        _xDragOffset = 0;
-      });
-
-      await _updateBusinessIconPotisions();
-      // _xDragOffset = 600 * _xDragOffset.sign;
-    } else {
-      setState(() {
-        duration = const Duration(milliseconds: 200 * (1 + 1));
-
-        _xDragOffset = 0;
-      });
-    }
-  }
-
-  int? getBusinessLocationIndex(MiniBusinessLocation miniBusinessLocation) {
-    final index = SearchPageGlobals.miniBusinessLocations.value
-        .indexWhere((miniBusinessLocation) {
-      return miniBusinessLocation.locationId ==
-          businessFocus.value.miniBusinessLocation?.locationId;
-    });
-
-    return index == -1 ? null : index;
   }
 
   @override
@@ -874,7 +738,7 @@ class _MapSearchViewState extends State<MapSearchView>
 
         onCameraMoveStarted: (reason) async {
           if (reason == map_gl.CameraMoveReason.gesture) {
-            _unFocusFromBusiness();
+            unfocusFromBusiness();
             businessZoomedIn = false;
             cameraIsAtUserLocation.value = false;
             canDoReSearch.value = true;
@@ -890,8 +754,8 @@ class _MapSearchViewState extends State<MapSearchView>
         },
         onMapClick: (_, __) async {
           if (focusedOnMarker) {
-            _initialiseBusinessFocus();
-            await _updateBusinessIconPotisions();
+            initialiseBusinessFocus();
+            await updateBusinessIconPotisions();
           }
         },
         onMapCreated: (controller) async {
@@ -932,7 +796,7 @@ class _MapSearchViewState extends State<MapSearchView>
                     foregroundColor: AppColors.text,
                   ),
                   onPressed: () {
-                    _unFocusFromBusiness();
+                    unfocusFromBusiness();
 
                     if (cameraIsAtUserLocation.value) {
                       if (userIconZoomedIn) {
@@ -1057,10 +921,9 @@ class _MapSearchViewState extends State<MapSearchView>
                                 ]))));
               })),
       ValueListenableBuilder(
-          valueListenable: businessFocus,
+          valueListenable: chosenBusiness,
           builder: (_, __, ___) {
-            final chosenBusinessLocation =
-                businessFocus.value.miniBusinessLocation;
+            final chosenBusinessLocation = chosenBusiness.value;
 
             if (chosenBusinessLocation != null) {
               return const SizedBox();
@@ -1076,150 +939,11 @@ class _MapSearchViewState extends State<MapSearchView>
               builder:
                   (BuildContext context, ScrollController scrollController) {
                 innerSheetController = scrollController;
-                return ValueListenableBuilder(
-                    valueListenable: SearchPageGlobals.miniBusinessLocations,
-                    builder: (_, locations, ___) {
-                      final Widget container = Container(
-                        decoration: const BoxDecoration(
-                          color: AppColors.barelyLeveled,
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(16)),
-                        ),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          controller:
-                              scrollController, // This makes the sheet draggable!
-                          itemCount: locations.length + 3,
-                          separatorBuilder: (context, index) {
-                            return SizedBox(
-                              height: index == 0 || index == 1
-                                  ? 0
-                                  : index == 2
-                                      ? 10
-                                      : 40,
-                            );
-                          },
-                          itemBuilder: (context, index) {
-                            if (index == 0) {
-                              return ListenableBuilder(
-                                  listenable: sheetController,
-                                  builder: (BuildContext context, __) {
-                                    final double fadeValue =
-                                        ((sheetController.size - 0.5) * 3)
-                                            .clamp(0, 1)
-                                            .toDouble();
-                                    final double eased = fadeValue;
-                                    return GestureDetector(
-                                        onTap: () async {
-                                          if (fadeValue < 0.5) {
-                                            await sheetController.animateTo(1,
-                                                duration:
-                                                    Duration(milliseconds: 200),
-                                                curve: Curves.easeOut);
-                                          }
-                                        },
-                                        child: Opacity(
-                                            opacity: 1 - eased,
-                                            child: Expanded(
-                                                child: Center(
-                                              child: Container(
-                                                margin:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 12.0),
-                                                width: 48.0,
-                                                height: 5.0,
-                                                decoration: BoxDecoration(
-                                                  color: Colors.grey[400],
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          2.5),
-                                                ),
-                                              ),
-                                            ))));
-                                  });
-                            }
-                            if (index == 1) {
-                              return ListenableBuilder(
-                                  listenable: sheetController,
-                                  builder: (BuildContext context, __) {
-                                    final double fadeValue =
-                                        ((sheetController.size - 0.5) * 1)
-                                            .clamp(0, 1)
-                                            .toDouble();
-                                    final double eased =
-                                        Curves.easeInOut.transform(fadeValue);
-                                    return SizedBox(
-                                      height: eased * 300,
-                                    );
-                                  });
-                            }
-                            if (index == 2) {
-                              return ListenableBuilder(
-                                listenable: sheetController,
-                                builder: (BuildContext context, __) {
-                                  final double fadeValue =
-                                      ((sheetController.size - 0.1) * 3)
-                                          .clamp(0, 1)
-                                          .toDouble();
-                                  final double eased =
-                                      Curves.easeInOut.transform(fadeValue);
-                                  return GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () async {
-                                        if (fadeValue < 0.5) {
-                                          await sheetController.animateTo(1,
-                                              duration: const Duration(
-                                                  milliseconds: 200),
-                                              curve: Curves.easeOut);
-                                        }
-                                      },
-                                      child: SizedBox(
-                                          height: 40,
-                                          child: Stack(
-                                              alignment:
-                                                  AlignmentGeometry.topCenter,
-                                              children: [
-                                                Opacity(
-                                                    opacity: eased,
-                                                    child: const MyText(
-                                                      "Rankings",
-                                                      size: 17,
-                                                      textAlign:
-                                                          TextAlign.center,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    )),
-                                                Opacity(
-                                                    opacity: 1 - eased,
-                                                    child: const MyText(
-                                                      "Tap to open List View",
-                                                      size: 20,
-                                                      textAlign:
-                                                          TextAlign.center,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    )),
-                                              ])));
-                                },
-                              );
-                            }
-                            MiniBusinessLocation minibusinessLocation =
-                                locations[index - 3];
-
-                            final businessThumbnail =
-                                BusinessLocationListThumbnail(
-                                    key: _keyFor(
-                                        minibusinessLocation.locationId),
-                                    locationId:
-                                        minibusinessLocation.locationId);
-
-                            return Center(child: businessThumbnail);
-                          },
-                        ),
-                      );
-
-                      return container;
-                    });
+                return ListViewPage(
+                  keyFor: _keyFor,
+                  scrollController: scrollController,
+                  sheetController: sheetController,
+                );
               },
             );
           }),
@@ -1323,55 +1047,14 @@ class _MapSearchViewState extends State<MapSearchView>
                                       ])))))),
             );
           }),
-      ValueListenableBuilder(
-          valueListenable: businessFocus,
-          builder: (_, __, ___) {
-            final chosenBusinessLocation =
-                businessFocus.value.miniBusinessLocation;
-
-            if (chosenBusinessLocation == null) {
-              return const SizedBox();
-            }
-
-            final myIndex = getBusinessLocationIndex(chosenBusinessLocation);
-
-            return AnimatedPositioned(
-                duration: duration,
-                curve: Curves.easeInOutCubicEmphasized,
-                bottom: _dragOffset,
-                left: _xDragOffset,
-                right: -_xDragOffset,
-                child: GestureDetector(
-                    onVerticalDragUpdate: _handleDragUpdate,
-                    onVerticalDragEnd: _handleDragEnd,
-                    onHorizontalDragUpdate: _handleXDragUpdate,
-                    onHorizontalDragEnd: (details) async {
-                      await _handleXDragEnd(details, screenWidth);
-                    },
-                    onHorizontalDragCancel: () =>
-                        setState(() => _xDragOffset = 0),
-                    child: BusinessLocationListThumbnail(
-                      onTap: () {
-                        final bool focused = businessFocus.value.focused;
-
-                        if (focused) {
-                          context.push(
-                              "/business-location/${chosenBusinessLocation.locationId}");
-                        } else {
-                          _focusOnBusiness();
-                        }
-                      },
-                      includeCloseButton: true,
-                      onCloseTapped: () {
-                        _initialiseBusinessFocus();
-                        _updateBusinessIconPotisions();
-                      },
-                      locationId: chosenBusinessLocation.locationId,
-                      prefix: myIndex == null ? "" : "${myIndex + 1}) ",
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      key: ValueKey(chosenBusinessLocation.locationId),
-                    )));
-          }),
+      BusinessPopup(
+          transitionHandler: businessPopupTransitionHandler,
+          chosenBusiness: chosenBusiness,
+          focusOnBusiness: focusOnBusiness,
+          unfocusFromBusiness: unfocusFromBusiness,
+          initialiseBusinessFocus: initialiseBusinessFocus,
+          updateBusinessIconPotisions: updateBusinessIconPotisions,
+          setChosenBusinessLocation:setChosenBusinessLocation),
       ValueListenableBuilder<bool>(
         valueListenable: isLoading,
         builder: (_, choosing, __) {
@@ -1394,8 +1077,200 @@ class _MapSearchViewState extends State<MapSearchView>
   }
 }
 
-class ListView extends StatelessWidget {
-  const ListView(
+class BusinessPopup extends StatefulWidget {
+  const BusinessPopup({
+    super.key,
+    required this.transitionHandler,
+    required this.chosenBusiness,
+    required this.focusOnBusiness,
+    required this.unfocusFromBusiness,
+    required this.initialiseBusinessFocus,
+    required this.setChosenBusinessLocation,
+    required this.updateBusinessIconPotisions,
+  });
+
+  final ValueNotifier<({double yOffset, double xOffset, Duration duration})>
+      transitionHandler;
+  final ValueNotifier<MiniBusinessLocation?> chosenBusiness;
+  final Function focusOnBusiness;
+  final Function unfocusFromBusiness;
+  final Function initialiseBusinessFocus;
+  final Function setChosenBusinessLocation;
+  final Function updateBusinessIconPotisions;
+
+  @override
+  State<BusinessPopup> createState() => _BusinessPopupState();
+}
+
+class _BusinessPopupState extends State<BusinessPopup> {
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    changeBusinessPopupLocation(
+        duration: const Duration(milliseconds: 10),
+        yOffset: widget.transitionHandler.value.yOffset -
+            (details.delta.dy *
+                (20 / ((widget.transitionHandler.value.yOffset).abs() + 1))
+                    .clamp(0, 1)));
+  }
+
+  Future<void> _handleDragEnd(DragEndDetails details) async {
+    final velocity = details.velocity.pixelsPerSecond.dy;
+
+    final dragOffset = widget.transitionHandler.value.yOffset;
+    if (velocity < -50) {
+      if (isFocused() &&
+          ((velocity < -1400 && dragOffset >= 20) ||
+              (dragOffset >= 40) ||
+              (velocity > 600 && dragOffset >= 10))) {
+        // unfocusFromBusiness(Duration(
+        //     milliseconds:
+        //         velocity > 1000 ? 100 * (1 + 1 + 1) : 200 * (1 + 1 + 1)));
+        // initialiseBusinessFocus();
+
+        context.push(
+            "/business-location/${widget.chosenBusiness.value!.locationId}");
+      }
+
+      widget.focusOnBusiness(Duration(
+          milliseconds:
+              velocity < -1000 ? 100 * (1 + 1 + 1) : 200 * (1 + 1 + 1)));
+    } else if (isFocused() &&
+        ((velocity > 1400 && dragOffset <= 20) ||
+            (dragOffset <= 0) ||
+            (velocity > 600 && dragOffset <= 10))) {
+      widget.initialiseBusinessFocus();
+      await widget.updateBusinessIconPotisions();
+    } else {
+      widget.focusOnBusiness();
+    }
+  }
+
+  void _handleXDragUpdate(DragUpdateDetails details) {
+    changeBusinessPopupLocation(
+        duration: const Duration(milliseconds: 10),
+        xOffset: widget.transitionHandler.value.yOffset + (details.delta.dx));
+  }
+
+  Future<void> _handleXDragEnd(
+      DragEndDetails details, double screenWidth) async {
+    final velocity = details.velocity.pixelsPerSecond.dx;
+
+    final xDragOffset = widget.transitionHandler.value.yOffset;
+
+    if (isFocused() && ((xDragOffset.abs() > 100 || velocity.abs() > 500))) {
+      final int maxCap = SearchPageGlobals.miniBusinessLocations.value.length;
+      final int? myIndex = SearchPageGlobals.getBusinessLocationIndex(
+          widget.chosenBusiness.value!);
+      int nextIndex =
+          (myIndex ?? -xDragOffset.sign.toInt()) - xDragOffset.sign.toInt();
+
+      if (nextIndex < 0) {
+        nextIndex = maxCap - 1;
+      } else if (nextIndex >= maxCap) {
+        nextIndex = 0;
+      }
+
+      final nextBusinessLocaiton =
+          SearchPageGlobals.miniBusinessLocations.value[nextIndex];
+
+      // setState(() {
+      //   duration = const Duration(milliseconds: 0);
+      //   xDragOffset = -200 * xDragOffset.sign;
+      // });
+
+      widget.setChosenBusinessLocation(nextBusinessLocaiton,
+          duration: const Duration(milliseconds: 500));
+      changeBusinessPopupLocation(
+        duration : const Duration(milliseconds: 200 * (1 + 1)),
+        xOffset : 0
+      );
+
+      await widget.updateBusinessIconPotisions();
+      // xDragOffset = 600 * xDragOffset.sign;
+    } else {
+        changeBusinessPopupLocation(
+          duration: const Duration(milliseconds: 200 * (1 + 1)), xOffset: 0);
+    }
+  }
+
+  void changeBusinessPopupLocation(
+      {double? yOffset, double? xOffset, Duration? duration}) {
+    widget.transitionHandler.value = (
+      xOffset: xOffset ?? widget.transitionHandler.value.xOffset,
+      yOffset: yOffset ?? widget.transitionHandler.value.yOffset,
+      duration: duration ?? widget.transitionHandler.value.duration
+    );
+  }
+
+  bool isFocused() {
+    return widget.transitionHandler.value.yOffset > -10;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+        valueListenable: widget.transitionHandler,
+        builder: (context, __, ___) {
+          return AnimatedPositioned(
+              duration: widget.transitionHandler.value.duration,
+              curve: Curves.easeInOutCubicEmphasized,
+              bottom: widget.transitionHandler.value.yOffset + 20,
+              left: widget.transitionHandler.value.xOffset,
+              right: -1 * widget.transitionHandler.value.xOffset,
+              child: ValueListenableBuilder(
+                  valueListenable: widget.chosenBusiness,
+                  builder: (context, __, ___) {
+                    final chosenBusinessLocation = widget.chosenBusiness.value;
+                    if (chosenBusinessLocation == null) {
+                      return const SizedBox();
+                    }
+
+                    final myIndex = SearchPageGlobals.getBusinessLocationIndex(
+                        chosenBusinessLocation);
+                    final double screenWidth =
+                        MediaQuery.of(context).size.height;
+
+                    return GestureDetector(
+                        onVerticalDragUpdate: _handleDragUpdate,
+                        onVerticalDragEnd: _handleDragEnd,
+                        onHorizontalDragUpdate: _handleXDragUpdate,
+                        onHorizontalDragEnd: (details) async {
+                          await _handleXDragEnd(details, screenWidth);
+                        },
+                        onHorizontalDragCancel: () => setState(
+                            () => changeBusinessPopupLocation(xOffset: 0)),
+                        child: BusinessLocationListThumbnail(
+                          onTap: () {
+                            final bool focused = isFocused();
+
+                            if (focused) {
+                              context.push(
+                                  "/business-location/${chosenBusinessLocation.locationId}");
+                            } else {
+                              widget.focusOnBusiness();
+                            }
+                          },
+                          includeCloseButton: true,
+                          onCloseTapped: () {
+                            widget.initialiseBusinessFocus();
+                            widget.updateBusinessIconPotisions();
+                          },
+                          locationId: chosenBusinessLocation.locationId,
+                          prefix: myIndex == null ? "" : "${myIndex + 1}) ",
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          key: ValueKey(chosenBusinessLocation.locationId),
+                        ));
+                  }));
+        });
+  }
+}
+
+class ListViewPage extends StatelessWidget {
+  const ListViewPage(
       {super.key,
       required this.scrollController,
       required this.sheetController,

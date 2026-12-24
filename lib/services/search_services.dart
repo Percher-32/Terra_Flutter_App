@@ -39,6 +39,19 @@ class SearchPageGlobals {
 
   static map_gl.MapLibreMapController? mapController;
 
+
+  
+  static int? getBusinessLocationIndex(MiniBusinessLocation locationInput) {
+    final index = SearchPageGlobals.miniBusinessLocations.value
+        .indexWhere((miniBusinessLocation) {
+      return miniBusinessLocation.locationId ==
+          locationInput.locationId;
+    });
+
+    return index == -1 ? null : index;
+  }
+
+
   static void setCachedBusinessHeight(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!context.mounted) return;

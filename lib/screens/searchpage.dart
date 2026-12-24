@@ -65,7 +65,7 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
       }
     });
   }
-
+  
 
 
   void recheckFocusTrigger() {
