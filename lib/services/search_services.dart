@@ -34,12 +34,10 @@ class SearchPageGlobals {
 
   static bool hasWifi = false;
 
-
   static List<double> searchingLocation = [51.5074 + 0.006, -0.1278];
   static double searchRadius = 5;
 
   static map_gl.MapLibreMapController? mapController;
-
 
   static void setCachedBusinessHeight(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -58,19 +56,18 @@ class SearchPageGlobals {
     });
   }
 
-
-
   static Future<void> reloadMap(
       {List<double>? location, double? radius}) async {
     if (SearchServices.searchBarController.text.isEmpty) {
       SearchServices.searchBarController.text = "All Businesses";
       SearchServices.businessSearches.add("All Businesses");
     }
+
     if (location == null) {
+        await SearchServices.fixLocationInput();
       if (SearchServices.locationTextController.text == "Current Location" ||
           SearchServices.locationTextController.text.isEmpty) {
-
-        if (UserService.userLocation.value != null){
+        if (UserService.userLocation.value != null) {
           final deviceLocation = await DeviceServices.getDeviceLocation();
           if (deviceLocation != null) {
             UserService.userLocation.value = deviceLocation;
@@ -78,21 +75,18 @@ class SearchPageGlobals {
             SearchServices.locationTextController.text = "Current Location";
           }
         }
-        
-        if (SearchServices.locationTextController.text.isEmpty) {
-            SearchServices.locationTextController.text = "Current Map Location";
-        }
-      }
-      else if (SearchServices.locationTextController.text == "Current Map Location"){
 
-      } 
-      else if (SearchServices.chosenSuggestion != null) {
+        if (SearchServices.locationTextController.text.isEmpty) {
+          SearchServices.locationTextController.text = "Current Map Location";
+        }
+      } else if (SearchServices.locationTextController.text ==
+          "Current Map Location") {
+      } else if (SearchServices.chosenSuggestion != null) {
         searchingLocation = SearchServices.chosenSuggestion!.latLng;
       }
     } else {
       searchingLocation = location;
       SearchServices.locationTextController.text = "Current Map Location";
-
     }
 
     if (radius != null) {
@@ -184,6 +178,36 @@ class SearchServices {
   static final TextEditingController locationTextController =
       TextEditingController();
 
+  ///* To make sure that the location inputed is valid , and if it i
+  static Future<void> fixLocationInput() async {
+    if (SearchServices.chosenSuggestion == null) {
+      if (SearchServices.locationTextController.text == "Current Location" ||
+          SearchServices.locationTextController.text ==
+              "Current Map Location") {
+        return;
+      }
+
+      final functionResp = await getLocationSuggestions(
+          SearchServices.locationTextController.text);
+      if (functionResp.suggestions == null) {
+        await _setLocationToPhysicalOrMapLocation();
+      } else if (functionResp.suggestions!.isEmpty) {
+        await _setLocationToPhysicalOrMapLocation();
+      } else {
+        final suggestion = functionResp.suggestions![0];
+        SearchServices.setLocationToSuggestion(suggestion);
+      }
+    }
+  }
+
+  static Future<void> _setLocationToPhysicalOrMapLocation() async {
+    if (UserService.userLocation.value == null) {
+      await SearchServices.setLocationToMapLocation();
+    } else {
+      await SearchServices.setLocationToPhysicalLocation();
+    }
+  }
+
   static void setLocationToSuggestion(LocationSuggestion suggestion) {
     SearchServices.locationTextController.text =
         "${suggestion.name}, ${suggestion.subtitle}";
@@ -197,7 +221,7 @@ class SearchServices {
     // SearchPageGlobals.reloadUserPosition();
   }
 
-    static Future<void> setLocationToMapLocation() async {
+  static Future<void> setLocationToMapLocation() async {
     locationTextController.text = "Current Map Location";
 
     chosenSuggestion = null;

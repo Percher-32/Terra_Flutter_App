@@ -30,57 +30,76 @@ class BusinessLocationFullPage extends StatefulWidget {
 class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
   late Future<BusinessLocation> _future;
 
+  bool _isClosing = false;
+
   late ValueNotifier<int> currentIndex;
 
-  final ScrollController scrollController = ScrollController();
-  final ValueNotifier<double> scrollOffset = ValueNotifier(0.0);
+  late final DraggableScrollableController _sheetController;
 
   @override
   void initState() {
     super.initState();
     currentIndex = ValueNotifier(0);
     _future = BusinessService.getBusinessLocation(widget.locationId);
-    scrollOffset.value = 0;
-    scrollController.addListener(() {
-      scrollOffset.value = scrollController.offset;
-    });
+
+    _sheetController = DraggableScrollableController();
+
+    _sheetController.addListener(_onSheetChanged);
+  }
+
+  @override
+  void dispose() {
+    _sheetController.removeListener(_onSheetChanged);
+    _sheetController.dispose();
+    super.dispose();
+  }
+
+  void _onSheetChanged() {
+    if (_isClosing || !_sheetController.isAttached) return;
+
+    if (_sheetController.size <= 0.2) {
+      _isClosing = true;
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     // super.build(context);
-    return FutureBuilder(
-        future: _future,
-        builder: (BuildContext context, AsyncSnapshot snapshot) {
-          if (snapshot.hasData) {
-            BusinessLocation businessLocation = snapshot.data!;
+    return DraggableScrollableSheet(
+        controller: _sheetController,
+        initialChildSize: 1,
+        minChildSize: 0.1,
+        maxChildSize: 1.0,
+        snap: true,
+        snapSizes: const [1.0],
+        builder: (context, myScrollController) {
+          return FutureBuilder(
+              future: _future,
+              builder: (BuildContext context, AsyncSnapshot snapshot) {
+                if (snapshot.hasData) {
+                  BusinessLocation businessLocation = snapshot.data!;
 
-            String imageUrl = "No Url";
+                  String imageUrl = "No Url";
 
-            if (businessLocation.imagePaths.isNotEmpty) {
-              imageUrl = businessLocation.imagePaths[0];
-            }
-            return Material(
-                color: Colors.transparent,
-                child: DraggableScrollableSheet(
-                    // controller: _sheetController,
-                    initialChildSize: 0.5,
-                    minChildSize: 0.25,
-                    maxChildSize: 1.0,
-                    snap: true,
-                    snapSizes: const [0.5, 1.0],
-                    builder: (context, myScrollController) {
-                      return Scaffold(
+                  if (businessLocation.imagePaths.isNotEmpty) {
+                    imageUrl = businessLocation.imagePaths[0];
+                  }
+                  return Material(
+                      color: Colors.transparent,
+                      child: Scaffold(
                           appBar: PreferredSize(
                             preferredSize: const Size.fromHeight(60),
                             child: Container(
                                 color: AppColors.background,
                                 child: SafeArea(
-                                    child: ValueListenableBuilder(
-                                        valueListenable: scrollOffset,
-                                        builder: (_, __, ___) {
+                                    child: ListenableBuilder(
+                                        listenable: myScrollController,
+                                        builder: (context, child) {
+                                          final scrollOffset =
+                                              myScrollController.offset;
                                           final double rawProgress =
-                                              (scrollOffset.value / (390 + 50))
+                                              (scrollOffset / (390 + 50))
                                                   .clamp(0, 1);
                                           double scrollClamped = Curves
                                               .easeInExpo
@@ -133,15 +152,15 @@ class BusinessLocationFullPageState extends State<BusinessLocationFullPage> {
                           body: BusinessLocationPageWidget(
                               businessLocation: businessLocation,
                               imageUrl: imageUrl,
-                              controller: myScrollController));
-                    }));
-          } else if (snapshot.hasError) {
-            log.e(
-                "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
-            return ErrorWidget(snapshot.error!);
-          } else {
-            return const CircularProgressIndicator();
-          }
+                              controller: myScrollController)));
+                } else if (snapshot.hasError) {
+                  log.e(
+                      "BusinessLocationFullPage || Error Getting Location Data || ${snapshot.error}");
+                  return ErrorWidget(snapshot.error!);
+                } else {
+                  return const CircularProgressIndicator();
+                }
+              });
         });
   }
 }
@@ -216,8 +235,6 @@ class _BusinessLocationPageWidgetState extends State<BusinessLocationPageWidget>
       }
     }
   }
-
- 
 
   @override
   Widget build(BuildContext context) {

@@ -412,11 +412,13 @@ class BusinessLocationListThumbnail extends StatefulWidget {
       super.key,
       this.includeCloseButton = false,
       this.onTap,
+      this.prefix = "",
       this.onCloseTapped,
       this.padding = const EdgeInsets.symmetric(horizontal: 10)});
   final String locationId;
   final EdgeInsets padding;
   final bool includeCloseButton;
+  final String prefix;
   final void Function()? onTap;
   final void Function()? onCloseTapped;
 
@@ -471,6 +473,7 @@ class _BusinessLocationListThumbnailState
                 miniBusinessLocation: miniBusinessLocation,
                 includeCloseButton: widget.includeCloseButton,
                 onTap: widget.onTap,
+                prefix: widget.prefix,
                 onCloseTapped: widget.onCloseTapped,
                 padding: widget.padding);
           } else if (snapshot.hasError) {
@@ -488,6 +491,7 @@ class BusinessLocationListThumbnailBodyWidget extends StatelessWidget {
       required this.miniBusinessLocation,
       this.onTap,
       this.includeCloseButton = false,
+      this.prefix = "",
       this.onCloseTapped,
       this.padding = const EdgeInsets.symmetric(horizontal: 10)});
   final MiniBusinessLocation miniBusinessLocation;
@@ -495,6 +499,7 @@ class BusinessLocationListThumbnailBodyWidget extends StatelessWidget {
   final bool includeCloseButton;
   final void Function()? onCloseTapped;
   final EdgeInsets padding;
+  final String prefix;
 
   @override
   Widget build(BuildContext context) {
@@ -610,7 +615,7 @@ class BusinessLocationListThumbnailBodyWidget extends StatelessWidget {
                         ),
                         Expanded(
                             child: SubSubHeading(
-                          miniBusinessLocation.name,
+                          "$prefix${miniBusinessLocation.name}",
                           color: AppColors.text,
                           maxlines: 2,
                           overflow: TextOverflow.ellipsis,

@@ -33,17 +33,16 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
     locationInputFocusNode = FocusNode();
     recheckFocusValueListenableTrigger = ValueNotifier(true);
 
-    // if (SearchServices.chosenSuggestion == null) {
-    //   _setLocationToMyLocation();
-    // }
-
     searchBarFocusNode.addListener(() async {
       recheckFocusTrigger();
     });
     locationInputFocusNode.addListener(() async {
       recheckFocusTrigger();
 
-      await fixLocationInput();
+      if (!locationInputFocusNode.hasFocus) {
+        await SearchServices.fixLocationInput();
+        searchBarFocusNode.requestFocus();
+      }
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -53,48 +52,21 @@ class _FullScreenSearchWidgetState extends State<FullScreenSearchWidget> {
         searchBarFocusNode.requestFocus();
       }
 
-      if (UserService.userLocation.value == null) {
-        await DeviceServices.getDeviceLocation();
-        setState(() {});
-      }
+      if (SearchServices.chosenSuggestion == null &&
+          !["Current Location", "Current Map Location"]
+              .contains(SearchServices.locationTextController.text)) {
+        if (UserService.userLocation.value == null) {
+          await DeviceServices.getDeviceLocation();
+        }
 
-      if (UserService.userLocation.value != null) {
-        await SearchServices.setLocationToPhysicalLocation();
+        if (UserService.userLocation.value != null) {
+          await SearchServices.setLocationToPhysicalLocation();
+        }
       }
     });
   }
 
-  ///* To make sure that the location inputed is valid , and if it i
-  Future<void> fixLocationInput() async {
-    if (!locationInputFocusNode.hasFocus &&
-        SearchServices.chosenSuggestion == null) {
-      if (SearchServices.locationTextController.text == "Current Location" ||
-          SearchServices.locationTextController.text ==
-              "Current Map Location") {
-        return;
-      }
 
-      final functionResp = await getLocationSuggestions(
-          SearchServices.locationTextController.text);
-      if (functionResp.suggestions == null) {
-        await _setLocationToPhysicalOrMapLocation();
-      } else if (functionResp.suggestions!.isEmpty) {
-        await _setLocationToPhysicalOrMapLocation();
-      } else {
-        final suggestion = functionResp.suggestions![0];
-        SearchServices.setLocationToSuggestion(suggestion);
-      }
-      searchBarFocusNode.requestFocus();
-    }
-  }
-
-  Future<void> _setLocationToPhysicalOrMapLocation() async {
-    if (UserService.userLocation.value == null) {
-      await SearchServices.setLocationToMapLocation();
-    } else {
-      await SearchServices.setLocationToPhysicalLocation();
-    }
-  }
 
   void recheckFocusTrigger() {
     recheckFocusValueListenableTrigger.value =

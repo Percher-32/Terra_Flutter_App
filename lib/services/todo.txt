@@ -3,7 +3,7 @@ Add horizontal swipes on popup
 
 make the businesspage draggabele scrool able able to go away
 
-
+make selected business show up first
 
 
 make working filters + tabs:
